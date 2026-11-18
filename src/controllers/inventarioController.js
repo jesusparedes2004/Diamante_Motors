@@ -155,7 +155,7 @@ const crearPieza = async (req, res) => {
     if (cantidad_disponible > 0) {
       await client.query(`
         INSERT INTO movimiento_inventario (
-          pieza_id, tipo, cantidad, cantidad_anterior, cantidad_nueva,
+          inventario_id, tipo, cantidad, cantidad_anterior, cantidad_nueva,
           costo_unitario, motivo
         ) VALUES ($1, 'entrada', $2, 0, $2, $3, 'Stock inicial')
       `, [nuevaPieza.id, cantidad_disponible, costo_unitario]);
