@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
-import { getInventario, buscarPorCodigoBarras } from '../../api/inventario';
+import { getInventario } from '../../api/inventario';
 import { solicitarPieza } from '../../api/ordenPiezas';
-import EscanerCodigoBarras from '../inventario/EscanerCodigoBarras';
 import './SolicitarPiezaModal.css';
 
 export default function SolicitarPiezaModal({ ordenId, onClose, onSuccess }) {
@@ -12,7 +11,6 @@ export default function SolicitarPiezaModal({ ordenId, onClose, onSuccess }) {
   const [notas, setNotas] = useState('');
   const [loading, setLoading] = useState(false);
   const [enviando, setEnviando] = useState(false);
-  const [mostrarEscaner, setMostrarEscaner] = useState(false);
 
   useEffect(() => {
     cargarInventario();
@@ -37,27 +35,12 @@ export default function SolicitarPiezaModal({ ordenId, onClose, onSuccess }) {
 
   const piezasFiltradas = piezas.filter(p => 
     p.nombre.toLowerCase().includes(busqueda.toLowerCase()) ||
-    p.numero_parte.toLowerCase().includes(busqueda.toLowerCase()) ||
-    (p.codigo_barras && p.codigo_barras.includes(busqueda))
+    p.numero_parte.toLowerCase().includes(busqueda.toLowerCase())
   );
 
   const handleSeleccionarPieza = (pieza) => {
     setPiezaSeleccionada(pieza);
     setCantidad(1);
-  };
-
-  const handleCodigoEscaneado = async (codigo) => {
-    try {
-      const pieza = await buscarPorCodigoBarras(codigo);
-      setPiezaSeleccionada(pieza);
-      setCantidad(1);
-      setMostrarEscaner(false);
-      alert(`Pieza encontrada: ${pieza.nombre}`);
-    } catch (error) {
-      console.error('Error al buscar por código:', error);
-      alert('No se encontró ninguna pieza con ese código de barras');
-      setMostrarEscaner(false);
-    }
   };
 
   const handleSolicitar = async (e) => {
@@ -105,19 +88,12 @@ export default function SolicitarPiezaModal({ ordenId, onClose, onSuccess }) {
               <div className="busqueda-container">
                 <input
                   type="text"
-                  placeholder="🔍 Buscar por nombre, número de parte o código de barras..."
+                  placeholder="🔍 Buscar por nombre o número de parte..."
                   value={busqueda}
                   onChange={handleBusqueda}
                   className="input-busqueda"
                   autoFocus
                 />
-                <button
-                  type="button"
-                  className="btn-escanear"
-                  onClick={() => setMostrarEscaner(true)}
-                >
-                  📷 Escanear
-                </button>
               </div>
 
               <div className="lista-piezas-seleccion">
@@ -233,13 +209,6 @@ export default function SolicitarPiezaModal({ ordenId, onClose, onSuccess }) {
           )}
         </div>
       </div>
-
-      {mostrarEscaner && (
-        <EscanerCodigoBarras
-          onDetected={handleCodigoEscaneado}
-          onClose={() => setMostrarEscaner(false)}
-        />
-      )}
     </div>
   );
 }

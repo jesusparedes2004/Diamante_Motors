@@ -100,33 +100,6 @@ const obtenerPiezaPorId = async (req, res) => {
 };
 
 // ══════════════════════════════════════════════════════════════════════════
-// BUSCAR POR CÓDIGO DE BARRAS
-// ══════════════════════════════════════════════════════════════════════════
-const buscarPorCodigoBarras = async (req, res) => {
-  try {
-    const { codigo } = req.params;
-    
-    const result = await pool.query(`
-      SELECT 
-        i.*,
-        p.nombre AS proveedor_nombre
-      FROM inventario i
-      LEFT JOIN proveedor p ON i.proveedor_id = p.id
-      WHERE i.codigo_barras = $1
-    `, [codigo]);
-    
-    if (result.rows.length === 0) {
-      return res.status(404).json({ error: 'Pieza no encontrada' });
-    }
-    
-    res.json(result.rows[0]);
-  } catch (error) {
-    console.error('Error al buscar por código de barras:', error);
-    res.status(500).json({ error: 'Error al buscar pieza' });
-  }
-};
-
-// ══════════════════════════════════════════════════════════════════════════
 // CREAR NUEVA PIEZA
 // ══════════════════════════════════════════════════════════════════════════
 const crearPieza = async (req, res) => {
@@ -434,7 +407,6 @@ const obtenerCategorias = async (req, res) => {
 module.exports = {
   obtenerInventario,
   obtenerPiezaPorId,
-  buscarPorCodigoBarras,
   crearPieza,
   actualizarPieza,
   ajustarCantidad,

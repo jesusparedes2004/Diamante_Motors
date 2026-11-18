@@ -3,7 +3,6 @@ const router = express.Router();
 const {
   obtenerInventario,
   obtenerPiezaPorId,
-  buscarPorCodigoBarras,
   crearPieza,
   actualizarPieza,
   ajustarCantidad,
@@ -21,9 +20,6 @@ router.get('/', obtenerInventario);
 
 // GET /api/inventario/categorias - Obtener categorías únicas
 router.get('/categorias', obtenerCategorias);
-
-// GET /api/inventario/barcode/:codigo - Buscar por código de barras
-router.get('/barcode/:codigo', buscarPorCodigoBarras);
 
 // GET /api/inventario/:id - Obtener una pieza por ID
 router.get('/:id', obtenerPiezaPorId);

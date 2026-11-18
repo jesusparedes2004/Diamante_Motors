@@ -5,8 +5,6 @@ import {
 } from '../api/refacciones';
 import TablaRefacciones from '../components/refacciones/TablaRefacciones';
 import FormRefaccion from '../components/refacciones/FormRefaccion';
-import EscanerCodigoBarras from '../components/inventario/EscanerCodigoBarras';
-import ResultadoEscaneo from '../components/refacciones/ResultadoEscaneo';
 import './Inventario.css';
 
 export default function Inventario() {
@@ -16,9 +14,6 @@ export default function Inventario() {
   const [error, setError]                   = useState('');
   const [mostrarForm, setMostrarForm]       = useState(false);
   const [refaccionEditar, setRefaccionEditar] = useState(null);
-  const [mostrarEscaner, setMostrarEscaner] = useState(false);
-  const [codigoEscaneado, setCodigoEscaneado] = useState(null);
-  const [mostrarResultado, setMostrarResultado] = useState(false);
 
   // Filtros
   const [busqueda, setBusqueda]   = useState('');
@@ -83,34 +78,6 @@ export default function Inventario() {
     setMostrarForm(true);
   };
 
-  const handleCodigoDetectado = (codigo) => {
-    setCodigoEscaneado(codigo);
-    setMostrarEscaner(false);
-    setMostrarResultado(true);
-  };
-
-  const handleCargarRefaccion = (refaccion) => {
-    setRefaccionEditar(refaccion);
-    setMostrarResultado(false);
-    setMostrarForm(true);
-  };
-
-  const handleCrearNueva = (codigo) => {
-    setRefaccionEditar(null);
-    setMostrarResultado(false);
-    setMostrarForm(true);
-    setRefaccionEditar({
-      codigo_barras: codigo,
-      numero_parte_fabricante: codigo,
-    });
-  };
-
-  const handleCancelarResultado = () => {
-    setMostrarResultado(false);
-    setCodigoEscaneado(null);
-    setMostrarEscaner(true);
-  };
-
   return (
     <div className="inventario-page">
       <div className="inventario-header">
@@ -119,9 +86,6 @@ export default function Inventario() {
           <p className="subtitulo">Almacén · Diamante Motors</p>
         </div>
         <div className="header-acciones">
-          <button className="btn-escanear" onClick={() => setMostrarEscaner(true)}>
-            📷 Escanear Código
-          </button>
           <button className="btn-nueva" onClick={() => { setRefaccionEditar(null); setMostrarForm(true); }}>
             + Nueva Refacción
           </button>
@@ -185,23 +149,7 @@ export default function Inventario() {
         />
       )}
 
-      {/* Escáner de código de barras */}
-      {mostrarEscaner && (
-        <EscanerCodigoBarras
-          onDetected={handleCodigoDetectado}
-          onClose={() => setMostrarEscaner(false)}
-        />
-      )}
 
-      {/* Resultado del escaneo */}
-      {mostrarResultado && codigoEscaneado && (
-        <ResultadoEscaneo
-          codigo={codigoEscaneado}
-          onCargar={handleCargarRefaccion}
-          onCrearNueva={handleCrearNueva}
-          onCancelar={handleCancelarResultado}
-        />
-      )}
     </div>
   );
 }

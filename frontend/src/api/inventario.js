@@ -11,10 +11,6 @@ export const getPiezaPorId = (id) => {
   return axios.get(`${API_URL}/${id}`);
 };
 
-export const buscarPorCodigoBarras = (codigo) => {
-  return axios.get(`${API_URL}/barcode/${codigo}`);
-};
-
 export const getCategorias = () => {
   return axios.get(`${API_URL}/categorias`);
 };

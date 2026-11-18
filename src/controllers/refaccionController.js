@@ -150,42 +150,6 @@ const getCategorias = async (req, res) => {
   }
 };
 
-// GET /api/refacciones/barcode/search?codigo=XXX — buscar por código de barras
-const buscarPorCodigoBarras = async (req, res) => {
-  try {
-    const { codigo } = req.query;
-    if (!codigo || codigo.trim() === '') {
-      return res.status(400).json({ ok: false, mensaje: 'Código de barras requerido' });
-    }
-
-    const result = await pool.query(
-      `SELECT * FROM refaccion WHERE codigo_barras = $1 OR numero_parte_fabricante = $1 LIMIT 1`,
-      [codigo.trim()]
-    );
-
-    if (result.rowCount === 0) {
-      // Refacción no encontrada, retornar información para crear nueva
-      return res.json({ 
-        ok: true, 
-        encontrada: false, 
-        codigo: codigo.trim(),
-        mensaje: 'Código de barras no encontrado. Puedes crear una nueva refacción.'
-      });
-    }
-
-    // Refacción encontrada
-    res.json({ 
-      ok: true, 
-      encontrada: true, 
-      data: result.rows[0],
-      mensaje: 'Refacción encontrada'
-    });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ ok: false, mensaje: 'Error al buscar refacción por código de barras' });
-  }
-};
-
 module.exports = {
   getRefacciones,
   getRefaccionById,
@@ -193,5 +157,4 @@ module.exports = {
   updateRefaccion,
   deleteRefaccion,
   getCategorias,
-  buscarPorCodigoBarras,
 };

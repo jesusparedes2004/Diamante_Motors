@@ -1,9 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
-import { getInventario, getCategorias, createPieza, updatePieza, deletePieza, buscarPorCodigoBarras } from '../../api/inventario';
+import { getInventario, getCategorias, createPieza, updatePieza, deletePieza } from '../../api/inventario';
 import KpiCard from '../../components/layout/KpiCard';
 import MovimientoForm from '../../components/refacciones/MovimientoForm';
 import HistorialMovimientos from '../../components/inventario/HistorialMovimientos';
-import EscanerCodigoBarras from '../../components/inventario/EscanerCodigoBarras';
 import '../Dashboard.css';
 import './Inventario.css';
 
@@ -17,7 +16,6 @@ export default function Inventario() {
   const [modalAbierto, setModalAbierto] = useState(false);
   const [modalMovimientoAbierto, setModalMovimientoAbierto] = useState(false);
   const [modalHistorialAbierto, setModalHistorialAbierto] = useState(false);
-  const [escanerAbierto, setEscanerAbierto] = useState(false);
   const [piezaSeleccionada, setPiezaSeleccionada] = useState(null);
   const [editando, setEditando] = useState(null);
 
@@ -65,39 +63,15 @@ export default function Inventario() {
   const abrirMovimiento = () => { setModalMovimientoAbierto(true); };
   const abrirEditar = (p) => { setEditando(p); setModalAbierto(true); };
   const abrirHistorial = (p) => { setPiezaSeleccionada(p); setModalHistorialAbierto(true); };
-  const abrirEscaner = () => { setEscanerAbierto(true); };
   const cerrarModal = () => { 
     setModalAbierto(false); 
     setModalMovimientoAbierto(false); 
     setModalHistorialAbierto(false);
-    setEscanerAbierto(false);
     setEditando(null); 
     setPiezaSeleccionada(null);
   };
 
-  // Handler para cuando se escanea un código
-  const handleCodigoEscaneado = async (codigo) => {
-    console.log('Código escaneado:', codigo);
-    setEscanerAbierto(false);
-    
-    try {
-      const { data } = await buscarPorCodigoBarras(codigo);
-      if (data) {
-        // Pieza encontrada, abrir modal de edición
-        setEditando(data);
-        setModalAbierto(true);
-      } else {
-        // Pieza no encontrada, abrir modal nuevo con código prellenado
-        setEditando({ codigo_barras: codigo });
-        setModalAbierto(true);
-      }
-    } catch (error) {
-      console.error('Error al buscar código:', error);
-      // Si no existe, crear nueva con el código
-      setEditando({ codigo_barras: codigo });
-      setModalAbierto(true);
-    }
-  };
+
 
   const handleGuardar = async (datos) => {
     try {
@@ -144,13 +118,6 @@ export default function Inventario() {
         <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
           <button 
             className="btn-primary" 
-            style={{ background: '#8b5cf6' }}
-            onClick={abrirEscaner}
-          >
-            📷 Escanear Código
-          </button>
-          <button 
-            className="btn-primary" 
             style={{ background: '#3182ce' }}
             onClick={abrirMovimiento}
           >
@@ -177,7 +144,7 @@ export default function Inventario() {
         <div className="filtros-bar">
           <input
             className="filtro-input"
-            placeholder="🔍 Buscar por nombre, número de parte, código de barras..."
+            placeholder="🔍 Buscar por nombre o número de parte..."
             value={busqueda}
             onChange={e => setBusqueda(e.target.value)}
           />
@@ -263,12 +230,7 @@ export default function Inventario() {
         />
       )}
 
-      {escanerAbierto && (
-        <EscanerCodigoBarras
-          onDetected={handleCodigoEscaneado}
-          onClose={cerrarModal}
-        />
-      )}
+
     </div>
   );
 }
