@@ -28,6 +28,7 @@ frontend/build/
 .cache/
 
 # Certificados SSL (solo para desarrollo local)
+certs/
 *.pfx
 *.pem
 *.crt
@@ -49,3 +50,7 @@ desktop.ini
 # Archivos de respaldo
 *.bak
 *.backup
+
+# Uploads (archivos subidos por usuarios)
+uploads/*
+!uploads/.gitkeep
