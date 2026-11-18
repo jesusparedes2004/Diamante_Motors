@@ -1,0 +1,30 @@
+/* ═══════════════════════════════════════════
+   DIAMANTE MOTORS — Variables globales
+═══════════════════════════════════════════ */
+:root {
+  --rojo:        #E31837;
+  --rojo-hover:  #c0142f;
+  --rojo-suave:  #fff0f3;
+  --sidebar-bg:  #0f1923;
+  --sidebar-w:   240px;
+  --header-h:    60px;
+  --text-dark:   #1a202c;
+  --text-gray:   #718096;
+  --border:      #e2e8f0;
+  --bg:          #f4f6fa;
+  --white:       #ffffff;
+  --shadow:      0 2px 12px rgba(0,0,0,0.08);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Segoe UI', sans-serif;
+  background: var(--bg);
+  color: var(--text-dark);
+}
+
+/* ── Responsive breakpoints ────────────────
+   tablet : max-width 1024px
+   móvil  : max-width 640px
+─────────────────────────────────────────── */

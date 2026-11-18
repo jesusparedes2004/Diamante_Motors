@@ -1,0 +1,164 @@
+const pool = require('../config/db');
+const neonPool = require('../config/neonDb');
+const multer = require('multer');
+const path = require('path');
+const fs = require('fs');
+
+// Configuración de multer para guardar fotos
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    const dir = 'uploads/ordenes';
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+    cb(null, dir);
+  },
+  filename: (req, file, cb) => {
+    const timestamp = Date.now();
+    const ext = path.extname(file.originalname);
+    cb(null, `orden_${timestamp}${ext}`);
+  }
+});
+
+const upload = multer({
+  storage,
+  limits: { fileSize: 10 * 1024 * 1024 }, // 10MB máximo
+  fileFilter: (req, file, cb) => {
+    const allowedTypes = /jpeg|jpg|png|webp|mp4|webm|mov/;
+    const extname = allowedTypes.test(path.extname(file.originalname).toLowerCase());
+    const mimetype = allowedTypes.test(file.mimetype) || file.mimetype.startsWith('image/') || file.mimetype.startsWith('video/');
+    if (extname || mimetype) {
+      cb(null, true);
+    } else {
+      cb(new Error('Solo se permiten imágenes y videos'));
+    }
+  }
+});
+
+// POST /api/fotos/orden/:ordenId — Subir foto(s) de una orden
+const subirFotos = async (req, res) => {
+  const { ordenId } = req.params;
+  const { tipo } = req.body; // 'ingreso', 'proceso', 'entrega'
+  const files = req.files;
+
+  if (!files || files.length === 0) {
+    return res.status(400).json({ error: 'No se recibieron archivos' });
+  }
+
+  if (!tipo || !['ingreso', 'proceso', 'entrega'].includes(tipo)) {
+    return res.status(400).json({ error: 'Tipo de archivo inválido' });
+  }
+
+  try {
+    // Verificar que la orden existe
+    const ordenExiste = await pool.query('SELECT id FROM orden_servicio WHERE id = $1', [ordenId]);
+    if (ordenExiste.rows.length === 0) {
+      return res.status(404).json({ error: 'Orden no encontrada' });
+    }
+
+    // Insertar cada foto en la BD
+    const fotosInsertadas = [];
+    for (const file of files) {
+      const result = await pool.query(
+        `INSERT INTO foto_orden (orden_id, tipo, ruta_archivo, nombre_archivo, fecha_captura)
+         VALUES ($1, $2, $3, $4, NOW())
+         RETURNING id, orden_id, tipo, ruta_archivo, nombre_archivo, fecha_captura`,
+        [ordenId, tipo, file.path, file.filename]
+      );
+      fotosInsertadas.push(result.rows[0]);
+    }
+
+    res.json({
+      success: true,
+      fotos: fotosInsertadas,
+      mensaje: `${fotosInsertadas.length} archivo(s) guardado(s) correctamente`
+    });
+
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
+// GET /api/fotos/orden/:ordenId — Obtener todas las fotos de una orden
+const getFotosPorOrden = async (req, res) => {
+  const { ordenId } = req.params;
+  const { tipo } = req.query; // opcional: filtrar por tipo
+
+  try {
+    // Si es una orden remota de Neon (ej. N-41)
+    if (String(ordenId).startsWith('N-')) {
+      if (!neonPool) return res.json([]);
+      const idIngreso = ordenId.replace('N-', '');
+      const neonResult = await neonPool.query(
+        'SELECT id_foto, id_ingreso, imagen, descripcion, creado_en FROM foto_ingreso WHERE id_ingreso = $1 ORDER BY creado_en ASC',
+        [idIngreso]
+      );
+
+      const fotosNeon = neonResult.rows.map(row => {
+        let ruta = '';
+        if (row.imagen) {
+          const buf = Buffer.isBuffer(row.imagen) ? row.imagen : Buffer.from(row.imagen);
+          ruta = `data:image/jpeg;base64,${buf.toString('base64')}`;
+        }
+        return {
+          id: 'N-' + row.id_foto,
+          orden_id: ordenId,
+          tipo: 'ingreso',
+          ruta_archivo: ruta,
+          nombre_archivo: `foto_neon_${row.id_foto}.jpg`,
+          fecha_captura: row.creado_en,
+          es_neon: true
+        };
+      });
+      return res.json(fotosNeon);
+    }
+
+    // Orden local
+    let query = 'SELECT * FROM foto_orden WHERE orden_id = $1';
+    const params = [ordenId];
+
+    if (tipo) {
+      query += ' AND tipo = $2';
+      params.push(tipo);
+    }
+
+    query += ' ORDER BY fecha_captura ASC';
+
+    const result = await pool.query(query, params);
+    res.json(result.rows);
+
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
+// DELETE /api/fotos/:fotoId — Eliminar una foto
+const eliminarFoto = async (req, res) => {
+  const { fotoId } = req.params;
+
+  try {
+    // Obtener la ruta del archivo antes de eliminar el registro
+    const result = await pool.query('SELECT ruta_archivo FROM foto_orden WHERE id = $1', [fotoId]);
+    
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Foto no encontrada' });
+    }
+
+    const rutaArchivo = result.rows[0].ruta_archivo;
+
+    // Eliminar registro de la BD
+    await pool.query('DELETE FROM foto_orden WHERE id = $1', [fotoId]);
+
+    // Eliminar archivo físico
+    if (fs.existsSync(rutaArchivo)) {
+      fs.unlinkSync(rutaArchivo);
+    }
+
+    res.json({ success: true, mensaje: 'Foto eliminada' });
+
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
+module.exports = { upload, subirFotos, getFotosPorOrden, eliminarFoto };

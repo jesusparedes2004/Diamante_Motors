@@ -1,0 +1,109 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Segoe UI', sans-serif;
+  background: #f7f8fc;
+  color: #2d3748;
+}
+
+.inventario-page {
+  max-width: 1300px;
+  margin: 0 auto;
+  padding: 2rem;
+}
+
+.inventario-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1.5rem;
+}
+
+.inventario-header h1 {
+  font-size: 1.6rem;
+  color: #1e3a5f;
+}
+
+.subtitulo {
+  color: #718096;
+  font-size: 0.9rem;
+  margin-top: 2px;
+}
+
+.btn-nueva {
+  background: #1e3a5f;
+  color: #fff;
+  border: none;
+  padding: 10px 20px;
+  border-radius: 8px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.btn-nueva:hover { background: #2b52a0; }
+
+/* Alertas */
+.alertas { display: flex; gap: 12px; margin-bottom: 1rem; flex-wrap: wrap; }
+.alerta {
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+.alerta-roja    { background: #fed7d7; color: #c53030; }
+.alerta-amarilla { background: #fefcbf; color: #b7791f; }
+
+/* Filtros */
+.filtros {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 1.2rem;
+  flex-wrap: wrap;
+}
+
+.filtro-busqueda {
+  flex: 1;
+  min-width: 220px;
+  padding: 9px 12px;
+  border: 1px solid #cbd5e0;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  outline: none;
+}
+.filtro-busqueda:focus { border-color: #3182ce; }
+
+.filtro-select {
+  padding: 9px 12px;
+  border: 1px solid #cbd5e0;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  background: #fff;
+  outline: none;
+  cursor: pointer;
+}
+
+.btn-limpiar {
+  padding: 9px 16px;
+  border: 1px solid #cbd5e0;
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+.btn-limpiar:hover { background: #edf2f7; }
+
+.error-banner {
+  background: #fff5f5;
+  border: 1px solid #feb2b2;
+  color: #c53030;
+  padding: 12px 16px;
+  border-radius: 8px;
+  margin-bottom: 1rem;
+}
+
+.cargando {
+  text-align: center;
+  padding: 3rem;
+  color: #718096;
+}

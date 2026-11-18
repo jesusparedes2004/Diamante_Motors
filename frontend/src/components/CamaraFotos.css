@@ -1,0 +1,326 @@
+/* ═══════════════════════════════════════════════════════
+   COMPONENTE CÁMARA FOTOS
+   ═══════════════════════════════════════════════════════ */
+
+.camara-fotos {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1rem;
+  background: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 8px;
+}
+
+/* ── Header ── */
+.camara-fotos__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid #334155;
+}
+
+.camara-fotos__titulo {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #f1f5f9;
+}
+
+.camara-fotos__contador {
+  font-size: 0.85rem;
+  color: #94a3b8;
+  background: #0f172a;
+  padding: 0.25rem 0.75rem;
+  border-radius: 12px;
+}
+
+/* ── Modo Captura ── */
+.camara-fotos__modo-captura {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.camara-fotos__galeria-temp {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  gap: 0.75rem;
+  padding: 1rem;
+  background: #0f172a;
+  border-radius: 6px;
+  min-height: 120px;
+}
+
+.camara-fotos__controles {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+/* ── Botones ── */
+.btn-camara {
+  width: 100%;
+  padding: 0.85rem;
+  border: none;
+  border-radius: 8px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.btn-camara--iniciar {
+  background: #10b981;
+  color: #fff;
+}
+.btn-camara--iniciar:hover {
+  background: #059669;
+}
+
+.btn-camara--tomar {
+  background: #3b82f6;
+  color: #fff;
+}
+.btn-camara--tomar:hover {
+  background: #2563eb;
+}
+
+.btn-camara--guardar {
+  background: #10b981;
+  color: #fff;
+}
+.btn-camara--guardar:hover {
+  background: #059669;
+}
+
+.btn-camara--cancelar {
+  background: #64748b;
+  color: #fff;
+}
+.btn-camara--cancelar:hover {
+  background: #475569;
+}
+
+.btn-camara:active {
+  transform: scale(0.98);
+}
+
+/* ── Galería ── */
+.camara-fotos__galeria {
+  margin-bottom: 1rem;
+}
+
+.camara-fotos__galeria-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.75rem;
+}
+
+.camara-fotos__galeria-header h4 {
+  margin: 0;
+  color: #f1f5f9;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.camara-fotos__contador {
+  background: #3b82f6;
+  color: #fff;
+  padding: 0.25rem 0.6rem;
+  border-radius: 12px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.camara-fotos__thumbs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  gap: 0.75rem;
+}
+
+.camara-fotos__foto-item {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #0f172a;
+  border: 2px solid #334155;
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+
+.camara-fotos__foto-item:hover {
+  border-color: #10b981;
+}
+
+.camara-fotos__miniatura {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.camara-fotos__eliminar {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+  width: 24px;
+  height: 24px;
+  background: rgba(239, 68, 68, 0.9);
+  border: none;
+  border-radius: 4px;
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: bold;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 0.15s;
+}
+
+.camara-fotos__eliminar:hover {
+  background: rgba(220, 38, 38, 1);
+}
+
+.camara-fotos__numero {
+  position: absolute;
+  bottom: 0.25rem;
+  left: 0.25rem;
+  background: rgba(0, 0, 0, 0.75);
+  color: #fff;
+  padding: 0.15rem 0.5rem;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.camara-fotos__thumb-numero {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  background: rgba(0, 0, 0, 0.75);
+  color: #FFD700;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.camara-fotos__thumb-eliminar {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 24px;
+  height: 24px;
+  background: rgba(239, 68, 68, 0.9);
+  border: none;
+  border-radius: 4px;
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: bold;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 0.15s;
+}
+
+.camara-fotos__thumb-eliminar:hover {
+  background: rgba(220, 38, 38, 1);
+}
+
+/* ── Hint ── */
+.camara-fotos__hint {
+  font-size: 0.85rem;
+  color: #94a3b8;
+  text-align: center;
+  margin: 0.5rem 0;
+  line-height: 1.5;
+}
+
+/* ── Lightbox para ampliar fotos ── */
+.lightbox {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.95);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10000;
+  cursor: zoom-out;
+  padding: 1rem;
+}
+
+.lightbox__cerrar {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  width: 48px;
+  height: 48px;
+  background: rgba(255, 255, 255, 0.15);
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  border-radius: 50%;
+  color: #fff;
+  font-size: 1.5rem;
+  font-weight: bold;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
+  z-index: 10001;
+}
+
+.lightbox__cerrar:hover {
+  background: rgba(255, 255, 255, 0.25);
+  border-color: rgba(255, 255, 255, 0.5);
+  transform: scale(1.1);
+}
+
+.lightbox__cerrar:active {
+  transform: scale(0.95);
+}
+
+.lightbox__imagen {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  cursor: default;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+}
+
+/* ── Responsive ── */
+@media (max-width: 768px) {
+  .camara-fotos__galeria,
+  .camara-fotos__galeria-temp {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (max-width: 480px) {
+  .camara-fotos {
+    padding: 0.75rem;
+  }
+  
+  .camara-fotos__titulo {
+    font-size: 0.85rem;
+  }
+  
+  .camara-fotos__galeria,
+  .camara-fotos__galeria-temp {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.5rem;
+  }
+
+  .btn-camara {
+    font-size: 0.9rem;
+    padding: 0.75rem;
+  }
+}

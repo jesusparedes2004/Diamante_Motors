@@ -1,0 +1,107 @@
+.movimiento-modal {
+  max-width: 600px;
+}
+
+.form-group {
+  margin-bottom: 18px;
+}
+
+.form-group label {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-dark);
+  margin-bottom: 6px;
+}
+
+.helper {
+  font-size: 0.75rem;
+  color: var(--text-gray);
+  font-weight: 400;
+  margin-left: 6px;
+}
+
+.form-group select,
+.form-group input,
+.form-group textarea {
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 0.88rem;
+  outline: none;
+  transition: border 0.2s;
+}
+
+.form-group select:focus,
+.form-group input:focus,
+.form-group textarea:focus {
+  border-color: var(--rojo);
+}
+
+.tipo-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.tipo-card {
+  border: 2px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  gap: 8px;
+}
+
+.tipo-card:hover {
+  border-color: var(--rojo);
+  background: var(--rojo-suave);
+}
+
+.tipo-card.selected {
+  border-color: var(--rojo);
+  background: var(--rojo-suave);
+}
+
+.tipo-card input[type="radio"] {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.tipo-info {
+  flex: 1;
+}
+
+.tipo-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-dark);
+  margin-bottom: 2px;
+}
+
+.tipo-desc {
+  font-size: 0.72rem;
+  color: var(--text-gray);
+}
+
+.error-msg {
+  background: #fff5f5;
+  color: #c53030;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  margin-bottom: 16px;
+}
+
+/* Responsive */
+@media (max-width: 640px) {
+  .tipo-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .movimiento-modal {
+    margin: 16px;
+  }
+}

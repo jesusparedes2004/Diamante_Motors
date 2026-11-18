@@ -1,0 +1,27 @@
+{
+  "name": "diamante-motors-backend",
+  "version": "1.0.0",
+  "description": "API REST - Sistema Diamante Motors",
+  "main": "src/app.js",
+  "scripts": {
+    "start": "node src/app.js",
+    "dev": "nodemon src/app.js"
+  },
+  "keywords": [],
+  "author": "Jesus Alberto Paredes Dzul",
+  "license": "ISC",
+  "dependencies": {
+    "@vitejs/plugin-basic-ssl": "^2.3.0",
+    "bcrypt": "^6.0.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.0.0",
+    "express": "^4.18.0",
+    "morgan": "^1.12.1",
+    "multer": "^2.4.0",
+    "pg": "^8.11.0",
+    "selfsigned": "^5.5.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.0"
+  }
+}
