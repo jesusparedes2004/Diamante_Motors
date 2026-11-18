@@ -27,11 +27,21 @@ const PerfilTecnico = () => {
       const response = await obtenerTecnicoPorId(id);
       
       if (response.success) {
-        setTecnico(response.data.tecnico);
-        setEstadisticas(response.data.estadisticas);
-        setOrdenesRecientes(response.data.ordenes_recientes);
-        setMetricasMes(response.data.metricas_mes_actual);
-        setDatosEdicion(response.data.tecnico);
+        // La nueva API devuelve datos directamente en response.data
+        setTecnico(response.data);
+        setDatosEdicion(response.data);
+        
+        // Por ahora estadísticas y órdenes están vacías
+        // TODO: Implementar endpoints de estadísticas
+        setEstadisticas({
+          total_ordenes: 0,
+          completadas: 0,
+          en_proceso: 0,
+          tiempo_promedio: 0,
+          ingresos_generados: 0
+        });
+        setOrdenesRecientes([]);
+        setMetricasMes(null);
       }
     } catch (err) {
       setError('Error al cargar información del técnico');
@@ -44,13 +54,12 @@ const PerfilTecnico = () => {
   const handleActualizar = async () => {
     try {
       const response = await actualizarTecnico(id, {
+        nombre: datosEdicion.nombre,
+        apellido_paterno: datosEdicion.apellido_paterno,
+        apellido_materno: datosEdicion.apellido_materno,
+        email: datosEdicion.email,
+        telefono: datosEdicion.telefono,
         especialidad: datosEdicion.especialidad,
-        certificaciones: datosEdicion.certificaciones,
-        telefono_trabajo: datosEdicion.telefono_trabajo,
-        horario_entrada: datosEdicion.horario_entrada,
-        horario_salida: datosEdicion.horario_salida,
-        dias_trabajo: datosEdicion.dias_trabajo,
-        comision_porcentaje: datosEdicion.comision_porcentaje,
         nivel_tecnico: datosEdicion.nivel_tecnico
       });
 
@@ -73,9 +82,11 @@ const PerfilTecnico = () => {
     if (!confirmacion) return;
 
     try {
-      const response = await toggleTecnico(id);
+      const response = await actualizarTecnico(id, {
+        activo: !tecnico.activo
+      });
       if (response.success) {
-        alert(response.message);
+        alert(`✅ Técnico ${tecnico.activo ? 'desactivado' : 'activado'} exitosamente`);
         cargarDatos();
       }
     } catch (err) {
@@ -270,20 +281,56 @@ const PerfilTecnico = () => {
           {modoEdicion ? (
             <div className="form-edicion">
               <div className="form-group">
+                <label>Nombre(s)</label>
+                <input
+                  type="text"
+                  value={datosEdicion.nombre || ''}
+                  onChange={(e) => setDatosEdicion({...datosEdicion, nombre: e.target.value})}
+                />
+              </div>
+
+              <div className="form-group">
+                <label>Apellido Paterno</label>
+                <input
+                  type="text"
+                  value={datosEdicion.apellido_paterno || ''}
+                  onChange={(e) => setDatosEdicion({...datosEdicion, apellido_paterno: e.target.value})}
+                />
+              </div>
+
+              <div className="form-group">
+                <label>Apellido Materno</label>
+                <input
+                  type="text"
+                  value={datosEdicion.apellido_materno || ''}
+                  onChange={(e) => setDatosEdicion({...datosEdicion, apellido_materno: e.target.value})}
+                />
+              </div>
+
+              <div className="form-group">
+                <label>Email</label>
+                <input
+                  type="email"
+                  value={datosEdicion.email || ''}
+                  onChange={(e) => setDatosEdicion({...datosEdicion, email: e.target.value})}
+                />
+              </div>
+
+              <div className="form-group">
+                <label>Teléfono</label>
+                <input
+                  type="text"
+                  value={datosEdicion.telefono || ''}
+                  onChange={(e) => setDatosEdicion({...datosEdicion, telefono: e.target.value})}
+                />
+              </div>
+
+              <div className="form-group">
                 <label>Especialidad</label>
                 <input
                   type="text"
                   value={datosEdicion.especialidad || ''}
                   onChange={(e) => setDatosEdicion({...datosEdicion, especialidad: e.target.value})}
-                />
-              </div>
-
-              <div className="form-group">
-                <label>Certificaciones</label>
-                <textarea
-                  value={datosEdicion.certificaciones || ''}
-                  onChange={(e) => setDatosEdicion({...datosEdicion, certificaciones: e.target.value})}
-                  rows="3"
                 />
               </div>
 
@@ -299,53 +346,6 @@ const PerfilTecnico = () => {
                 </select>
               </div>
 
-              <div className="form-group">
-                <label>Comisión (%)</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  value={datosEdicion.comision_porcentaje || ''}
-                  onChange={(e) => setDatosEdicion({...datosEdicion, comision_porcentaje: e.target.value})}
-                />
-              </div>
-
-              <div className="form-group">
-                <label>Teléfono de Trabajo</label>
-                <input
-                  type="text"
-                  value={datosEdicion.telefono_trabajo || ''}
-                  onChange={(e) => setDatosEdicion({...datosEdicion, telefono_trabajo: e.target.value})}
-                />
-              </div>
-
-              <div className="form-row">
-                <div className="form-group">
-                  <label>Hora Entrada</label>
-                  <input
-                    type="time"
-                    value={datosEdicion.horario_entrada || ''}
-                    onChange={(e) => setDatosEdicion({...datosEdicion, horario_entrada: e.target.value})}
-                  />
-                </div>
-                <div className="form-group">
-                  <label>Hora Salida</label>
-                  <input
-                    type="time"
-                    value={datosEdicion.horario_salida || ''}
-                    onChange={(e) => setDatosEdicion({...datosEdicion, horario_salida: e.target.value})}
-                  />
-                </div>
-              </div>
-
-              <div className="form-group">
-                <label>Días de Trabajo</label>
-                <input
-                  type="text"
-                  value={datosEdicion.dias_trabajo || ''}
-                  onChange={(e) => setDatosEdicion({...datosEdicion, dias_trabajo: e.target.value})}
-                />
-              </div>
-
               <button className="btn-guardar" onClick={handleActualizar}>
                 💾 Guardar Cambios
               </button>
@@ -353,30 +353,30 @@ const PerfilTecnico = () => {
           ) : (
             <div className="info-list">
               <div className="info-item">
+                <span className="info-label">Nombre Completo:</span>
+                <span className="info-value">
+                  {tecnico.nombre} {tecnico.apellido_paterno} {tecnico.apellido_materno || ''}
+                </span>
+              </div>
+              <div className="info-item">
+                <span className="info-label">Email:</span>
+                <span className="info-value">{tecnico.email}</span>
+              </div>
+              <div className="info-item">
+                <span className="info-label">Teléfono:</span>
+                <span className="info-value">{tecnico.telefono || 'No registrado'}</span>
+              </div>
+              <div className="info-item">
                 <span className="info-label">Especialidad:</span>
                 <span className="info-value">{tecnico.especialidad || 'No especificada'}</span>
               </div>
               <div className="info-item">
-                <span className="info-label">Certificaciones:</span>
-                <span className="info-value">{tecnico.certificaciones || 'Sin certificaciones'}</span>
+                <span className="info-label">Nivel Técnico:</span>
+                <span className="info-value">{getNivelTexto(tecnico.nivel_tecnico)}</span>
               </div>
               <div className="info-item">
-                <span className="info-label">Fecha de Contratación:</span>
-                <span className="info-value">{formatearFecha(tecnico.fecha_contratacion)}</span>
-              </div>
-              <div className="info-item">
-                <span className="info-label">Horario:</span>
-                <span className="info-value">
-                  {tecnico.horario_entrada?.substring(0, 5)} - {tecnico.horario_salida?.substring(0, 5)}
-                </span>
-              </div>
-              <div className="info-item">
-                <span className="info-label">Días de Trabajo:</span>
-                <span className="info-value">{tecnico.dias_trabajo}</span>
-              </div>
-              <div className="info-item">
-                <span className="info-label">Comisión:</span>
-                <span className="info-value">{tecnico.comision_porcentaje}%</span>
+                <span className="info-label">Fecha de Registro:</span>
+                <span className="info-value">{formatearFecha(tecnico.fecha_creacion)}</span>
               </div>
             </div>
           )}

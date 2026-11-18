@@ -3,9 +3,10 @@ const cors = require('cors');
 const morgan = require('morgan');
 
 const app = express();
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 4000;
 
 // Importar rutas
+const asignacionesRoutes = require('./routes/asignaciones');
 const fotosRoutes = require('./routes/fotos');
 const ingresosRoutes = require('./routes/ingresos');
 const inventarioRoutes = require('./routes/inventario');
@@ -29,6 +30,7 @@ app.use(express.json());
 app.use(morgan('dev'));
 
 // Rutas
+app.use('/api/asignaciones', asignacionesRoutes);
 app.use('/api/fotos', fotosRoutes);
 app.use('/api/ingresos', ingresosRoutes);
 app.use('/api/inventario', inventarioRoutes);
@@ -38,7 +40,7 @@ app.use('/api/orden-pieza', ordenPiezaRoutes);
 app.use('/api/piezas-pendientes', piezasPendientesRoutes);
 app.use('/api/proveedor', proveedorRoutes);
 app.use('/api/refacciones', refaccionesRoutes);
-app.use('/api/tecnico', tecnicoRoutes);
+app.use('/api/tecnicos', tecnicoRoutes);
 
 // Ruta de prueba
 app.get('/', (req, res) => {

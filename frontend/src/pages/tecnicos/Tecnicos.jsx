@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { obtenerTecnicos } from '../../api/tecnicos';
+import NuevoTecnicoModal from '../../components/tecnicos/NuevoTecnicoModal';
 import './Tecnicos.css';
 
 const Tecnicos = () => {
@@ -13,6 +14,7 @@ const Tecnicos = () => {
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [mostrarModalNuevo, setMostrarModalNuevo] = useState(false);
 
   useEffect(() => {
     cargarTecnicos();
@@ -87,6 +89,16 @@ const Tecnicos = () => {
           <h1>🔧 Técnicos</h1>
           <p className="subtitle">Gestión del personal técnico</p>
         </div>
+        <button 
+          onClick={() => {
+            console.log('Botón clickeado - Abriendo modal');
+            setMostrarModalNuevo(true);
+          }}
+          className="btn-nuevo-tecnico"
+        >
+          <span className="icon">➕</span>
+          Nuevo Técnico
+        </button>
       </div>
 
       {/* Filtros */}
@@ -280,6 +292,15 @@ const Tecnicos = () => {
           ))}
         </div>
       )}
+
+      {/* Modal Nuevo Técnico */}
+      <NuevoTecnicoModal
+        isOpen={mostrarModalNuevo}
+        onClose={() => setMostrarModalNuevo(false)}
+        onSuccess={() => {
+          cargarTecnicos();
+        }}
+      />
     </div>
   );
 };

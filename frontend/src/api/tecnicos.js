@@ -53,6 +53,32 @@ export const obtenerTecnicoPorId = async (id) => {
 };
 
 /**
+ * Crear nuevo técnico
+ */
+export const crearTecnico = async (datos) => {
+  try {
+    const response = await fetch(API_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${localStorage.getItem('token')}`
+      },
+      body: JSON.stringify(datos)
+    });
+    
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.error || 'Error al crear técnico');
+    }
+    
+    return await response.json();
+  } catch (error) {
+    console.error('Error:', error);
+    throw error;
+  }
+};
+
+/**
  * Actualizar información del técnico
  */
 export const actualizarTecnico = async (id, datos) => {

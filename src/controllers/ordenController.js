@@ -335,7 +335,7 @@ const asignarTecnico = async (req, res) => {
   try {
     // Verificar que el técnico existe y está activo
     const tecnico = await pool.query(`
-      SELECT id, nombre, apellido_paterno, activo 
+      SELECT id, nombre, activo 
       FROM usuario 
       WHERE id = $1 AND rol_id = 5
     `, [tecnico_id]);

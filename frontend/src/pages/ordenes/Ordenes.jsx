@@ -306,7 +306,7 @@ function ModalDetallesOrden({ orden, onCerrar, onCambiarEstado }) {
 
   // Determinar base URL para las imágenes
   const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
-  const serverBase = isLocal ? 'http://localhost:3000' : `http://${window.location.hostname}:3000`;
+  const serverBase = isLocal ? 'http://localhost:4000' : `http://${window.location.hostname}:4000`;
 
   useEffect(() => {
     const cargarFotos = async () => {
@@ -498,15 +498,17 @@ function ModalDetallesOrden({ orden, onCerrar, onCambiarEstado }) {
             )}
           </div>
 
-          {/* Sección: Piezas y Refacciones */}
-          <PiezasOrden 
-            ordenId={orden.id} 
-            orden={orden}
-            onActualizar={() => {
-              // Recargar datos de la orden si es necesario
-              console.log('Piezas actualizadas');
-            }}
-          />
+          {/* Sección: Piezas y Refacciones - Solo visible si NO está en pendiente */}
+          {orden.estado !== 'pendiente_asignacion' && (
+            <PiezasOrden 
+              ordenId={orden.id} 
+              orden={orden}
+              onActualizar={() => {
+                // Recargar datos de la orden si es necesario
+                console.log('Piezas actualizadas');
+              }}
+            />
+          )}
         </div>
 
         {/* Footer con botones de transición */}
@@ -514,7 +516,14 @@ function ModalDetallesOrden({ orden, onCerrar, onCambiarEstado }) {
           {orden.estado === 'pendiente_asignacion' && (
             <button 
               className="btn-transicion btn-transicion--asignado"
-              onClick={() => onCambiarEstado(orden.id, 'asignado')}
+              onClick={() => {
+                // Validar que tenga técnico asignado
+                if (!orden.tecnico_nombre) {
+                  alert('⚠️ Debes asignar un técnico antes de cambiar el estado a "Asignado"');
+                  return;
+                }
+                onCambiarEstado(orden.id, 'asignado');
+              }}
               title="Cambiar a Asignado"
             >
               👤 Marcar como Asignado

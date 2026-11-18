@@ -11,6 +11,32 @@
   margin-bottom: 2rem;
 }
 
+.btn-nuevo-tecnico {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.8rem 1.5rem;
+  background: #e30613;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.95rem;
+  transition: all 0.2s;
+  box-shadow: 0 2px 8px rgba(227, 6, 19, 0.3);
+}
+
+.btn-nuevo-tecnico:hover {
+  background: #c00510;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(227, 6, 19, 0.4);
+}
+
+.btn-nuevo-tecnico .icon {
+  font-size: 1.2rem;
+}
+
 .header-title h1 {
   font-size: 2rem;
   color: #1a1a1a;
