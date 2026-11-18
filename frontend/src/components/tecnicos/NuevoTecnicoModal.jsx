@@ -4,7 +4,6 @@ import { crearTecnico } from '../../api/tecnicos';
 import './NuevoTecnicoModal.css';
 
 const NuevoTecnicoModal = ({ isOpen, onClose, onSuccess }) => {
-  console.log('NuevoTecnicoModal renderizado - isOpen:', isOpen);
   
   const [formData, setFormData] = useState({
     nombre: '',

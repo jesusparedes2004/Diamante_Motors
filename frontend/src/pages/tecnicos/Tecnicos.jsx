@@ -90,10 +90,7 @@ const Tecnicos = () => {
           <p className="subtitle">Gestión del personal técnico</p>
         </div>
         <button 
-          onClick={() => {
-            console.log('Botón clickeado - Abriendo modal');
-            setMostrarModalNuevo(true);
-          }}
+          onClick={() => setMostrarModalNuevo(true)}
           className="btn-nuevo-tecnico"
         >
           <span className="icon">➕</span>
