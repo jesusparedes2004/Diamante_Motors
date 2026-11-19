@@ -9,10 +9,8 @@ import './Ordenes.css';
 // ── Configuración de columnas del Kanban ────────────────────────────────────
 const COLUMNAS = [
   { key: 'pendiente_asignacion', label: 'Pendiente',       icon: '⏳', color: '#6b7280' },
-  { key: 'asignado',             label: 'Asignado',         icon: '👤', color: '#3b82f6' },
   { key: 'diagnostico',          label: 'Diagnóstico',      icon: '🔍', color: '#f59e0b' },
   { key: 'reparacion',           label: 'En Reparación',    icon: '🔧', color: '#8b5cf6' },
-  { key: 'esperando_refaccion',  label: 'Esp. Refacción',   icon: '📦', color: '#ef4444' },
   { key: 'terminado',            label: 'Terminado',        icon: '✅', color: '#10b981' },
 ];
 
@@ -211,7 +209,7 @@ function ModalAsignar({ orden, tecnicos, onConfirmar, onCerrar }) {
               {disponibles.map(t => (
                 <label key={t.id} className={`modal__tecnico-item ${tecnicoSeleccionado == t.id ? 'modal__tecnico-item--selected' : ''}`}>
                   <input type="radio" name="tecnico" value={t.id} onChange={e => { setTecnicoSeleccionado(e.target.value); setError(''); }} />
-                  <span className="modal__tecnico-nombre">🧑‍🔧 {t.nombre}</span>
+                  <span className="modal__tecnico-nombre">🧑‍🔧 {t.nombre} {t.apellido_paterno} {t.apellido_materno || ''}</span>
                   <span className="modal__tecnico-nivel">Nivel {t.nivel_tecnico}</span>
                   <span className="modal__tecnico-status modal__tecnico-status--libre">Libre</span>
                 </label>
@@ -224,7 +222,7 @@ function ModalAsignar({ orden, tecnicos, onConfirmar, onCerrar }) {
               <summary>Ver técnicos ocupados ({ocupados.length})</summary>
               {ocupados.map(t => (
                 <div key={t.id} className="modal__tecnico-item modal__tecnico-item--ocupado">
-                  <span>🧑‍🔧 {t.nombre}</span>
+                  <span>🧑‍🔧 {t.nombre} {t.apellido_paterno} {t.apellido_materno || ''}</span>
                   <span className="modal__tecnico-status modal__tecnico-status--ocupado">
                     Trabajando en #{t.orden_activa_id} ({t.vehiculo_placas})
                   </span>
@@ -416,9 +414,11 @@ function ModalDetallesOrden({ orden, onCerrar, onCambiarEstado }) {
               <AsignarTecnico
                 ordenId={orden.id}
                 tecnicoActual={orden.tecnico_nombre}
-                onAsignado={() => {
+                onAsignado={async () => {
                   setMostrarAsignarTecnico(false);
-                  onCambiarEstado(); // Recargar órdenes para reflejar el cambio
+                  // Cerrar el modal para forzar recarga completa
+                  onCerrar();
+                  // El componente padre recargará automáticamente
                 }}
                 onCancelar={() => setMostrarAsignarTecnico(false)}
               />
@@ -1002,8 +1002,16 @@ export default function Ordenes() {
   };
 
   const handleAsignarTecnico = async (ordenId, tecnicoId) => {
-    await asignarTecnico(ordenId, tecnicoId);
-    cargarDatos();
+    try {
+      await asignarTecnico(ordenId, tecnicoId);
+      await cargarDatos();
+    } catch (error) {
+      console.error('Error al asignar técnico:', error);
+      // Si la asignación fue exitosa pero falló la recarga, solo recargar
+      if (error.response?.status === 400 || error.response?.status === 500) {
+        await cargarDatos();
+      }
+    }
   };
 
   const handleCrearOrden = async (datos) => {
@@ -1128,7 +1136,10 @@ export default function Ordenes() {
       {modalDetalles && (
         <ModalDetallesOrden
           orden={modalDetalles}
-          onCerrar={() => setModalDetalles(null)}
+          onCerrar={async () => {
+            setModalDetalles(null);
+            await cargarDatos(); // Recargar datos al cerrar el modal
+          }}
           onCambiarEstado={handleCambiarEstado}
         />
       )}

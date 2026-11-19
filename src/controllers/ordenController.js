@@ -52,6 +52,9 @@ const getOrdenes = async (req, res) => {
             i.hora_ingreso,
             i.hora_entrega_estimada,
             i.numero_seguimiento,
+            i.tecnico_asignado,
+            i.fecha_asignacion,
+            i.tiempo_estimado,
             c.nombre   AS cliente_nombre,
             c.telefono AS cliente_telefono,
             v.marca,
@@ -76,7 +79,9 @@ const getOrdenes = async (req, res) => {
           observaciones_ingreso: i.observaciones,
           fecha_ingreso:         i.hora_ingreso,
           fecha_entrega_estimada: i.hora_entrega_estimada,
-          tecnico_asignado:      null,
+          tecnico_asignado:      i.tecnico_asignado,
+          fecha_asignacion:      i.fecha_asignacion,
+          tiempo_estimado_horas: i.tiempo_estimado,
           cliente_nombre:        i.cliente_nombre,
           cliente_telefono:      i.cliente_telefono,
           marca:                 i.marca,
@@ -333,11 +338,16 @@ const asignarTecnico = async (req, res) => {
   }
 
   try {
-    // Verificar que el técnico existe y está activo
+    // Detectar si es una orden de Neon (formato "N-XX")
+    const esOrdenNeon = typeof id === 'string' && id.startsWith('N-');
+    const dbPool = esOrdenNeon ? neonPool : pool;
+    const idNumerico = esOrdenNeon ? id.substring(2) : id; // Quitar prefijo "N-"
+
+    // Verificar que el técnico existe y está activo en la tabla tecnico
     const tecnico = await pool.query(`
-      SELECT id, nombre, activo 
-      FROM usuario 
-      WHERE id = $1 AND rol_id = 5
+      SELECT id, nombre, apellido_paterno, apellido_materno, activo 
+      FROM tecnico 
+      WHERE id = $1
     `, [tecnico_id]);
 
     if (tecnico.rows.length === 0) {
@@ -349,46 +359,82 @@ const asignarTecnico = async (req, res) => {
     }
 
     // Verificar que el técnico no tenga ya una orden activa (1 técnico por unidad)
-    const activa = await pool.query(`
-      SELECT id, folio FROM orden_servicio 
-      WHERE tecnico_asignado = $1 AND estado NOT IN ('Completado', 'Cancelado', 'Entregado')
+    // Buscar en ambas bases de datos
+    const activaLocal = await pool.query(`
+      SELECT id FROM orden_servicio 
+      WHERE tecnico_asignado = $1 AND estado NOT IN ('terminado', 'cancelado', 'entregado')
     `, [tecnico_id]);
 
-    if (activa.rows.length > 0) {
+    const activaNeon = await neonPool.query(`
+      SELECT id_ingreso FROM ingreso 
+      WHERE tecnico_asignado = $1 AND estado_taller NOT IN ('terminado', 'cancelado', 'entregado')
+    `, [tecnico_id]);
+
+    if (activaLocal.rows.length > 0) {
       return res.status(409).json({ 
         error: 'Este técnico ya tiene una orden activa asignada. Solo se permite 1 vehículo por técnico.',
-        orden_activa: activa.rows[0]
+        orden_activa: activaLocal.rows[0]
       });
     }
 
-    // Actualizar orden y registrar en historial
-    const client = await pool.connect();
-    try {
-      await client.query('BEGIN');
+    if (activaNeon.rows.length > 0) {
+      return res.status(409).json({ 
+        error: 'Este técnico ya tiene una orden activa asignada en Neon. Solo se permite 1 vehículo por técnico.',
+        orden_activa: { id: 'N-' + activaNeon.rows[0].id_ingreso }
+      });
+    }
 
-      const result = await client.query(`
-        UPDATE orden_servicio 
+    // Actualizar la orden en la base de datos correspondiente
+    if (esOrdenNeon) {
+      // Actualizar en Neon
+      const result = await neonPool.query(`
+        UPDATE ingreso 
         SET 
-          tecnico_asignado = $1, 
+          tecnico_asignado = $1,
           fecha_asignacion = NOW(),
-          tiempo_estimado_horas = $2,
-          estado = CASE WHEN estado = 'Pendiente' THEN 'Asignado' ELSE estado END
-        WHERE id = $3 
+          tiempo_estimado = $2
+        WHERE id_ingreso = $3 
         RETURNING *
-      `, [tecnico_id, tiempo_estimado_horas || null, id]);
+      `, [tecnico_id, tiempo_estimado_horas || null, idNumerico]);
 
       if (result.rows.length === 0) {
-        await client.query('ROLLBACK');
-        return res.status(404).json({ error: 'Orden no encontrada' });
+        return res.status(404).json({ error: 'Orden no encontrada en Neon' });
       }
 
-      await client.query('COMMIT');
-      res.json(result.rows[0]);
-    } catch (error) {
-      await client.query('ROLLBACK');
-      throw error;
-    } finally {
-      client.release();
+      res.json({ 
+        success: true, 
+        message: 'Técnico asignado correctamente en Neon',
+        orden: result.rows[0] 
+      });
+    } else {
+      // Actualizar en BD local
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+
+        const result = await client.query(`
+          UPDATE orden_servicio 
+          SET 
+            tecnico_asignado = $1, 
+            fecha_asignacion = NOW(),
+            tiempo_estimado_horas = $2
+          WHERE id = $3 
+          RETURNING *
+        `, [tecnico_id, tiempo_estimado_horas || null, id]);
+
+        if (result.rows.length === 0) {
+          await client.query('ROLLBACK');
+          return res.status(404).json({ error: 'Orden no encontrada' });
+        }
+
+        await client.query('COMMIT');
+        res.json(result.rows[0]);
+      } catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
+      } finally {
+        client.release();
+      }
     }
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -398,25 +444,105 @@ const asignarTecnico = async (req, res) => {
 // GET /api/ordenes/tecnicos — lista de técnicos disponibles
 const getTecnicos = async (req, res) => {
   try {
-    const result = await pool.query(`
+    // Obtener técnicos activos
+    const tecnicos = await pool.query(`
       SELECT 
-        u.id,
-        u.nombre,
-        u.nivel_tecnico,
-        u.activo,
-        -- Orden activa del técnico (si tiene)
-        o.id AS orden_activa_id,
-        o.estado AS orden_activa_estado,
-        v.modelo AS vehiculo_modelo,
-        v.placas AS vehiculo_placas
-      FROM usuario u
-      LEFT JOIN orden_servicio o ON o.tecnico_asignado = u.id AND o.estado NOT IN ('Completado', 'Cancelado', 'Entregado')
-      LEFT JOIN vehiculo v ON v.id = o.vehiculo_id
-      WHERE u.rol_id = 5 AND u.activo = true
-      ORDER BY u.nombre
+        t.id,
+        t.nombre,
+        t.apellido_paterno,
+        t.apellido_materno,
+        t.nivel_tecnico,
+        t.activo,
+        t.especialidad
+      FROM tecnico t
+      WHERE t.activo = true
+      ORDER BY t.nombre
     `);
-    res.json(result.rows);
+
+    // Para cada técnico, contar órdenes activas en AMBAS bases de datos
+    const tecnicosConOrdenes = await Promise.all(
+      tecnicos.rows.map(async (tecnico) => {
+        // Órdenes locales activas
+        const ordenesLocales = await pool.query(`
+          SELECT o.id, o.estado, v.modelo, v.placas
+          FROM orden_servicio o
+          LEFT JOIN vehiculo v ON v.id = o.vehiculo_id
+          WHERE o.tecnico_asignado = $1 
+            AND o.estado NOT IN ('terminado', 'entregado', 'pausado')
+        `, [tecnico.id]);
+
+        console.log(`Técnico ${tecnico.nombre}: órdenes locales activas =`, ordenesLocales.rows.length);
+
+        // Órdenes Neon activas
+        const ordenesNeon = await neonPool.query(`
+          SELECT i.id_ingreso, i.estado_taller, v.modelo, v.placas
+          FROM ingreso i
+          LEFT JOIN vehiculo v ON v.id_vehiculo = i.id_vehiculo
+          WHERE i.tecnico_asignado = $1 
+            AND i.estado_taller NOT IN ('terminado', 'entregado', 'pausado')
+        `, [tecnico.id]);
+
+        console.log(`Técnico ${tecnico.nombre}: órdenes Neon activas =`, ordenesNeon.rows.length);
+
+        // Órdenes completadas locales
+        const completadasLocales = await pool.query(`
+          SELECT COUNT(*) as total
+          FROM orden_servicio
+          WHERE tecnico_asignado = $1 
+            AND estado IN ('terminado', 'entregado')
+        `, [tecnico.id]);
+
+        // Órdenes completadas Neon
+        const completadasNeon = await neonPool.query(`
+          SELECT COUNT(*) as total
+          FROM ingreso
+          WHERE tecnico_asignado = $1 
+            AND estado_taller IN ('terminado', 'entregado')
+        `, [tecnico.id]);
+
+        const ordenesActivasTotal = ordenesLocales.rows.length + ordenesNeon.rows.length;
+        const ordenesCompletadasTotal = 
+          parseInt(completadasLocales.rows[0]?.total || 0) + 
+          parseInt(completadasNeon.rows[0]?.total || 0);
+
+        // Información de la primera orden activa (si existe)
+        let ordenActiva = null;
+        if (ordenesLocales.rows.length > 0) {
+          const o = ordenesLocales.rows[0];
+          ordenActiva = {
+            id: o.id,
+            estado: o.estado,
+            vehiculo_modelo: o.modelo,
+            vehiculo_placas: o.placas,
+            origen: 'local'
+          };
+        } else if (ordenesNeon.rows.length > 0) {
+          const o = ordenesNeon.rows[0];
+          ordenActiva = {
+            id: `N-${o.id_ingreso}`,
+            estado: o.estado_taller,
+            vehiculo_modelo: o.modelo,
+            vehiculo_placas: o.placas,
+            origen: 'neon'
+          };
+        }
+
+        return {
+          ...tecnico,
+          ordenes_activas: ordenesActivasTotal,
+          ordenes_completadas: ordenesCompletadasTotal,
+          orden_activa_id: ordenActiva?.id || null,
+          orden_activa_estado: ordenActiva?.estado || null,
+          vehiculo_modelo: ordenActiva?.vehiculo_modelo || null,
+          vehiculo_placas: ordenActiva?.vehiculo_placas || null,
+          orden_origen: ordenActiva?.origen || null
+        };
+      })
+    );
+
+    res.json(tecnicosConOrdenes);
   } catch (error) {
+    console.error('Error en getTecnicos:', error);
     res.status(500).json({ error: error.message });
   }
 };

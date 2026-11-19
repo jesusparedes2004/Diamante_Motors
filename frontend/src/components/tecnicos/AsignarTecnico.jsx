@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { obtenerTecnicos, asignarTecnicoAOrden } from '../../api/tecnicos';
+import { asignarTecnico, getTecnicos } from '../../api/ordenes';
 import './AsignarTecnico.css';
 
 const AsignarTecnico = ({ ordenId, tecnicoActual, onAsignado, onCancelar }) => {
@@ -19,12 +19,9 @@ const AsignarTecnico = ({ ordenId, tecnicoActual, onAsignado, onCancelar }) => {
       setLoading(true);
       setError(null);
       
-      // Solo técnicos disponibles y activos
-      const response = await obtenerTecnicos({ disponible: true });
-      
-      if (response.success) {
-        setTecnicos(response.data);
-      }
+      // Llamar al endpoint correcto que incluye órdenes activas
+      const data = await getTecnicos();
+      setTecnicos(data);
     } catch (err) {
       setError('Error al cargar técnicos');
       console.error(err);
@@ -43,7 +40,7 @@ const AsignarTecnico = ({ ordenId, tecnicoActual, onAsignado, onCancelar }) => {
       setGuardando(true);
       setError(null);
       
-      await asignarTecnicoAOrden(
+      await asignarTecnico(
         ordenId, 
         parseInt(tecnicoSeleccionado),
         tiempoEstimado ? parseFloat(tiempoEstimado) : null
