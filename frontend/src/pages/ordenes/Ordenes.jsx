@@ -81,13 +81,12 @@ async function comprimirImagen(file, maxWidth = 1920, quality = 0.8) {
 }
 
 // ── Componente: Tarjeta del Kanban ───────────────────────────────────────────
-function TarjetaOrden({ orden, onAsignar, columnaColor, onClick, onEliminar }) {
+function TarjetaOrden({ orden, onAsignar, columnaColor, onClick }) {
   const urgente = new Date(orden.fecha_entrega_estimada) < new Date();
 
   const handleClick = (e) => {
-    // Si el click fue en el botón de asignar o eliminar, no abrir el modal de detalles
+    // Si el click fue en el botón de asignar, no abrir el modal de detalles
     if (e.target.closest('.kanban-card__btn-asignar')) return;
-    if (e.target.closest('.kanban-card__btn-eliminar')) return;
     onClick?.();
   };
 
@@ -154,17 +153,6 @@ function TarjetaOrden({ orden, onAsignar, columnaColor, onClick, onEliminar }) {
           </span>
         )}
       </div>
-
-      {/* Botón eliminar — solo órdenes locales */}
-      {!esNeon && (
-        <button
-          className="kanban-card__btn-eliminar"
-          onClick={(e) => { e.stopPropagation(); onEliminar(orden); }}
-          title="Eliminar orden"
-        >
-          🗑️ Eliminar
-        </button>
-      )}
     </div>
   );
 }
@@ -954,9 +942,7 @@ export default function Ordenes() {
   const [loading,   setLoading]   = useState(true);
   const [error,     setError]     = useState('');
   const [modalOrden, setModalOrden] = useState(null);
-  const [modalNuevaOrden, setModalNuevaOrden] = useState(false);
   const [modalDetalles, setModalDetalles] = useState(null);
-  const [ordenAEliminar, setOrdenAEliminar] = useState(null);
   const [filtro,    setFiltro]    = useState('');
 
   const cargarDatos = useCallback(async (isInitial = false) => {
@@ -1014,23 +1000,6 @@ export default function Ordenes() {
     }
   };
 
-  const handleCrearOrden = async (datos) => {
-    const nuevaOrden = await createOrden(datos);
-    cargarDatos();
-    return nuevaOrden;
-  };
-
-  const handleEliminarOrden = async () => {
-    if (!ordenAEliminar) return;
-    try {
-      await eliminarOrden(ordenAEliminar.id);
-      setOrdenAEliminar(null);
-      cargarDatos();
-    } catch (err) {
-      alert('Error al eliminar la orden: ' + (err.response?.data?.error || err.message));
-    }
-  };
-
   // Filtrar órdenes por búsqueda
   const ordenesFiltradas = ordenes.filter(o => {
     if (!filtro) return true;
@@ -1062,7 +1031,6 @@ export default function Ordenes() {
             value={filtro}
             onChange={e => setFiltro(e.target.value)}
           />
-          <button className="btn btn--nuevo" onClick={() => setModalNuevaOrden(true)}>+ Nueva Orden</button>
           <button className="btn btn--primario" onClick={cargarDatos}>↻ Actualizar</button>
         </div>
       </div>
@@ -1103,7 +1071,6 @@ export default function Ordenes() {
                         columnaColor={col.color}
                         onAsignar={() => setModalOrden(orden)}
                         onClick={() => setModalDetalles(orden)}
-                        onEliminar={setOrdenAEliminar}
                       />
                     </div>
                   ))
@@ -1124,14 +1091,6 @@ export default function Ordenes() {
         />
       )}
 
-      {/* Modal nueva orden */}
-      {modalNuevaOrden && (
-        <ModalNuevaOrden
-          onCrear={handleCrearOrden}
-          onCerrar={() => setModalNuevaOrden(false)}
-        />
-      )}
-
       {/* Modal detalles de orden */}
       {modalDetalles && (
         <ModalDetallesOrden
@@ -1141,15 +1100,6 @@ export default function Ordenes() {
             await cargarDatos(); // Recargar datos al cerrar el modal
           }}
           onCambiarEstado={handleCambiarEstado}
-        />
-      )}
-
-      {/* Modal confirmar eliminación */}
-      {ordenAEliminar && (
-        <ModalConfirmarEliminacion
-          orden={ordenAEliminar}
-          onConfirmar={handleEliminarOrden}
-          onCancelar={() => setOrdenAEliminar(null)}
         />
       )}
     </div>

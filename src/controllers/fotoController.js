@@ -85,32 +85,21 @@ const getFotosPorOrden = async (req, res) => {
   const { tipo } = req.query; // opcional: filtrar por tipo
 
   try {
-    // Si es una orden remota de Neon (ej. N-41)
-    if (String(ordenId).startsWith('N-')) {
+    // Si es una orden remota de Neon (prefijos R- o N-)
+    if (String(ordenId).startsWith('R-') || String(ordenId).startsWith('N-')) {
+      // Las órdenes remotas aún no tienen sistema de fotos implementado
+      // Retornar array vacío para evitar errores
+      return res.json([]);
+      
+      /* TODO: Implementar cuando tu compañero agregue tabla de fotos en Neon
       if (!neonPool) return res.json([]);
-      const idIngreso = ordenId.replace('N-', '');
+      const idIngreso = ordenId.replace(/^[RN]-/, '');
       const neonResult = await neonPool.query(
         'SELECT id_foto, id_ingreso, imagen, descripcion, creado_en FROM foto_ingreso WHERE id_ingreso = $1 ORDER BY creado_en ASC',
         [idIngreso]
       );
-
-      const fotosNeon = neonResult.rows.map(row => {
-        let ruta = '';
-        if (row.imagen) {
-          const buf = Buffer.isBuffer(row.imagen) ? row.imagen : Buffer.from(row.imagen);
-          ruta = `data:image/jpeg;base64,${buf.toString('base64')}`;
-        }
-        return {
-          id: 'N-' + row.id_foto,
-          orden_id: ordenId,
-          tipo: 'ingreso',
-          ruta_archivo: ruta,
-          nombre_archivo: `foto_neon_${row.id_foto}.jpg`,
-          fecha_captura: row.creado_en,
-          es_neon: true
-        };
-      });
-      return res.json(fotosNeon);
+      // ... mapear fotos
+      */
     }
 
     // Orden local
