@@ -944,6 +944,10 @@ export default function Ordenes() {
   const [modalOrden, setModalOrden] = useState(null);
   const [modalDetalles, setModalDetalles] = useState(null);
   const [filtro,    setFiltro]    = useState('');
+  const [fechaSeleccionada, setFechaSeleccionada] = useState(() => {
+    const hoy = new Date();
+    return hoy.toISOString().split('T')[0];
+  });
 
   const cargarDatos = useCallback(async (isInitial = false) => {
     try {
@@ -1000,16 +1004,25 @@ export default function Ordenes() {
     }
   };
 
-  // Filtrar órdenes por búsqueda
+  // Filtrar órdenes por búsqueda y fecha
   const ordenesFiltradas = ordenes.filter(o => {
-    if (!filtro) return true;
-    const q = filtro.toLowerCase();
-    return (
-      o.placas?.toLowerCase().includes(q) ||
-      o.cliente_nombre?.toLowerCase().includes(q) ||
-      o.modelo?.toLowerCase().includes(q) ||
-      String(o.id).includes(q)
-    );
+    if (filtro) {
+      const q = filtro.toLowerCase();
+      const coincideTexto = (
+        o.placas?.toLowerCase().includes(q) ||
+        o.cliente_nombre?.toLowerCase().includes(q) ||
+        o.modelo?.toLowerCase().includes(q) ||
+        String(o.id).includes(q)
+      );
+      if (!coincideTexto) return false;
+    }
+
+    if (fechaSeleccionada) {
+      const fechaOrden = o.fecha_ingreso?.split('T')[0];
+      if (fechaOrden !== fechaSeleccionada) return false;
+    }
+
+    return true;
   });
 
   if (loading) return <div className="kanban-loading">⏳ Cargando tablero...</div>;
@@ -1021,9 +1034,16 @@ export default function Ordenes() {
       <div className="kanban-header">
         <div className="kanban-header__title">
           <h1>🗂️ Tablero de Taller</h1>
-          <span className="kanban-header__total">{ordenes.length} órdenes activas</span>
+          <span className="kanban-header__total">{ordenesFiltradas.length} de {ordenes.length} órdenes</span>
         </div>
         <div className="kanban-header__actions">
+          <input
+            type="date"
+            className="kanban-header__fecha"
+            value={fechaSeleccionada}
+            onChange={e => setFechaSeleccionada(e.target.value)}
+            title="Filtrar por fecha de ingreso"
+          />
           <input
             type="text"
             className="kanban-header__buscar"
