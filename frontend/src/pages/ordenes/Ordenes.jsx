@@ -487,7 +487,6 @@ function ModalDetallesOrden({ orden, onCerrar, onCambiarEstado }) {
 
           {/* Sección: Piezas y Refacciones - Solo visible si NO está en pendiente */}
           {orden.estado !== 'pendiente_asignacion' && (
-            <PiezasOrden 
               ordenId={orden.id} 
               orden={orden}
               onActualizar={() => {
