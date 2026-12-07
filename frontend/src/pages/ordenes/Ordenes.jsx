@@ -2,7 +2,6 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { getOrdenes, cambiarEstado, asignarTecnico, getTecnicos, createOrden, buscarClientes, getVehiculosCliente, eliminarOrden, getFotosPorOrden } from '../../api/ordenes';
 import { BASE_URL } from '../../config/api.config';
 import CamaraFotos from '../../components/CamaraFotos';
-import PiezasOrden from '../../components/ordenes/PiezasOrden';
 import AsignarTecnico from '../../components/tecnicos/AsignarTecnico';
 import './Ordenes.css';
 
