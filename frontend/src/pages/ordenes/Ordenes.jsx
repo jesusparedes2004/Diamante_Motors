@@ -484,17 +484,6 @@ function ModalDetallesOrden({ orden, onCerrar, onCambiarEstado }) {
               <p className="modal-detalles__sin-fotos">No se tomaron fotos ni videos al ingreso.</p>
             )}
           </div>
-
-          {/* Sección: Piezas y Refacciones - Solo visible si NO está en pendiente */}
-          {orden.estado !== 'pendiente_asignacion' && (
-              ordenId={orden.id} 
-              orden={orden}
-              onActualizar={() => {
-                // Recargar datos de la orden si es necesario
-                console.log('Piezas actualizadas');
-              }}
-            />
-          )}
         </div>
 
         {/* Footer con botones de transición */}
