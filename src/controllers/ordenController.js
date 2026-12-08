@@ -11,20 +11,29 @@ const getOrdenes = async (req, res) => {
     // Leer órdenes desde Neon tabla ingreso (creadas por tu compañero)
     const neonResult = await neonPool.query(`
       SELECT 
-        id_ingreso,
-        estado_taller,
-        kilometraje_ingreso,
-        observaciones,
-        hora_ingreso,
-        hora_entrega_estimada,
-        numero_seguimiento,
-        id_vehiculo,
-        id_asesor,
-        tecnico_asignado,
-        fecha_asignacion,
-        tiempo_estimado_horas
-      FROM ingreso
-      ORDER BY hora_ingreso DESC
+        i.id_ingreso,
+        i.estado_taller,
+        i.kilometraje_ingreso,
+        i.observaciones,
+        i.hora_ingreso,
+        i.hora_entrega_estimada,
+        i.numero_seguimiento,
+        i.id_vehiculo,
+        i.id_asesor,
+        i.tecnico_asignado,
+        i.fecha_asignacion,
+        i.tiempo_estimado_horas,
+        c.nombre as cliente_nombre,
+        c.telefono as cliente_telefono,
+        v.marca,
+        v.modelo,
+        v.anio,
+        v.placas,
+        v.vin
+      FROM ingreso i
+      LEFT JOIN vehiculo v ON i.id_vehiculo = v.id_vehiculo
+      LEFT JOIN cliente c ON v.id_cliente = c.id_cliente
+      ORDER BY i.hora_ingreso DESC
     `);
 
     // Mapear órdenes y obtener nombres de técnicos desde BD local
@@ -71,13 +80,13 @@ const getOrdenes = async (req, res) => {
         tiempo_estimado_horas: o.tiempo_estimado_horas,
         tecnico_asignado: o.tecnico_asignado,
         tecnico_nombre: tecnicoNombre,
-        cliente_nombre: `Orden ${o.numero_seguimiento}`,
-        cliente_telefono: null,
-        marca: 'Vehículo',
-        modelo: `ID: ${o.id_vehiculo}`,
-        anio: null,
-        placas: o.numero_seguimiento,
-        vin: null,
+        cliente_nombre: o.cliente_nombre || `Orden ${o.numero_seguimiento}`,
+        cliente_telefono: o.cliente_telefono,
+        marca: o.marca || 'Sin marca',
+        modelo: o.modelo || `ID: ${o.id_vehiculo}`,
+        anio: o.anio,
+        placas: o.placas || o.numero_seguimiento,
+        vin: o.vin,
         numero_seguimiento: o.numero_seguimiento,
         origen: 'neon'
       };

@@ -1,4 +1,4 @@
-const pool = require('../config/db');
+﻿const pool = require('../config/db');
 const PDFDocument = require('pdfkit');
 const fs = require('fs');
 const path = require('path');
@@ -235,154 +235,413 @@ const generarReporteOrdenes = async (req, res) => {
  }
 };
 
-// REPORTE 2: Desempeno de Tecnicos
+// REPORTE 2: Desempeno de Tecnicos (MEJORADO)
+// FUNCIÓN COMPLETAMENTE CORREGIDA - SIN PÁGINAS EN BLANCO, SIN ACENTOS
+
 const generarReporteTecnicos = async (req, res) => {
- const { fechaInicio, fechaFin } = req.query;
+  const { fechaInicio, fechaFin } = req.query;
 
- try {
- let query = `
- SELECT 
- u.id,
- u.nombre,
- u.email,
- COUNT(DISTINCT CASE WHEN os.estado = 'completada' THEN os.id END) as ordenes_completadas,
- COUNT(DISTINCT CASE WHEN os.estado IN ('diagnostico', 'reparacion') THEN os.id END) as ordenes_en_proceso,
- COUNT(DISTINCT os.id) as total_ordenes,
- AVG(CASE 
- WHEN os.tiempo_real_horas IS NOT NULL 
- THEN os.tiempo_real_horas 
- ELSE NULL 
- END) as tiempo_promedio_real,
- AVG(CASE 
- WHEN os.tiempo_estimado_horas IS NOT NULL 
- THEN os.tiempo_estimado_horas 
- ELSE NULL 
- END) as tiempo_promedio_estimado
- FROM usuario u
- LEFT JOIN orden_servicio os ON u.id = os.tecnico_asignado
- WHERE u.rol_id IN (5, 6, 7)
- `;
+  try {
+    console.log('=== GENERANDO REPORTE DE TÉCNICOS (BD LOCAL) ===');
+    console.log('Rango de fechas:', fechaInicio, 'a', fechaFin);
 
- const params = [];
- let paramIndex = 1;
+    // Construir condiciones de fecha si se proporcionan
+    let fechaConditions = '';
+    const params = [];
+    
+    if (fechaInicio && fechaFin) {
+      fechaConditions = ` AND os.fecha_ingreso BETWEEN $1 AND $2`;
+      params.push(fechaInicio, fechaFin);
+    }
 
- if (fechaInicio) {
- query += ` AND os.fecha_ingreso >= $${paramIndex}`;
- params.push(fechaInicio);
- paramIndex++;
- }
+    // ===== 1. DATOS GENERALES DE TÉCNICOS =====
+    const queryTecnicos = `
+      SELECT 
+        t.id,
+        t.nombre,
+        t.email,
+        t.nivel_tecnico,
+        t.especialidad,
+        t.activo,
+        COUNT(DISTINCT os.id) as total_ordenes,
+        COUNT(DISTINCT CASE WHEN os.estado = 'completada' THEN os.id END) as ordenes_completadas,
+        COUNT(DISTINCT CASE WHEN os.estado IN ('diagnostico', 'reparacion') THEN os.id END) as ordenes_en_proceso,
+        COUNT(DISTINCT CASE WHEN os.estado = 'espera' THEN os.id END) as ordenes_en_espera,
+        AVG(CASE WHEN os.tiempo_real_horas IS NOT NULL THEN os.tiempo_real_horas END) as tiempo_promedio_real,
+        AVG(CASE WHEN os.tiempo_estimado_horas IS NOT NULL THEN os.tiempo_estimado_horas END) as tiempo_promedio_estimado
+      FROM tecnico t
+      LEFT JOIN orden_servicio os ON t.id = os.tecnico_asignado${fechaConditions}
+      WHERE t.activo = true
+      GROUP BY t.id, t.nombre, t.email, t.nivel_tecnico, t.especialidad, t.activo
+      ORDER BY ordenes_completadas DESC, total_ordenes DESC
+    `;
 
- if (fechaFin) {
- query += ` AND os.fecha_ingreso <= $${paramIndex}`;
- params.push(fechaFin);
- paramIndex++;
- }
+    const resultTecnicos = await pool.query(queryTecnicos, params);
+    const tecnicos = resultTecnicos.rows;
 
- query += ` GROUP BY u.id, u.nombre, u.email ORDER BY ordenes_completadas DESC`;
+    console.log('Total técnicos encontrados:', tecnicos.length);
 
- const result = await pool.query(query, params);
- const tecnicos = result.rows;
+    if (tecnicos.length === 0) {
+      return res.status(404).json({ 
+        message: 'No se encontraron técnicos activos' 
+      });
+    }
 
- // Crear PDF
- const doc = new PDFDocument({ margin: 50, size: 'letter' });
- const filename = `reporte-tecnicos-${Date.now()}.pdf`;
- const filepath = path.join(__dirname, '../../temp', filename);
+    // ===== 2. TIPOS DE SERVICIO POR TÉCNICO =====
+    let queryTiposServicio = `
+      SELECT 
+        t.id as tecnico_id,
+        t.nombre as tecnico_nombre,
+        os.tipo_servicio,
+        COUNT(*) as cantidad,
+        COUNT(CASE WHEN os.estado = 'completada' THEN 1 END) as completadas
+      FROM tecnico t
+      JOIN orden_servicio os ON t.id = os.tecnico_asignado
+      WHERE t.activo = true${fechaConditions ? ' AND os.fecha_ingreso BETWEEN $1 AND $2' : ''}
+      GROUP BY t.id, t.nombre, os.tipo_servicio
+      ORDER BY t.id, cantidad DESC
+    `;
 
- const tempDir = path.join(__dirname, '../../temp');
- if (!fs.existsSync(tempDir)) {
- fs.mkdirSync(tempDir, { recursive: true });
- }
+    const resultTipos = await pool.query(queryTiposServicio, params);
+    const tiposPorTecnico = resultTipos.rows;
 
- const stream = fs.createWriteStream(filepath);
- doc.pipe(stream);
+    // ===== 3. CALIDAD DEL TRABAJO - INCIDENCIAS =====
+    let queryIncidencias = `
+      SELECT 
+        t.id as tecnico_id,
+        COUNT(DISTINCT os.id) as ordenes_totales,
+        COUNT(DISTINCT i.id) as total_incidencias,
+        COUNT(DISTINCT CASE WHEN i.prioridad = 'alta' THEN i.id END) as incidencias_altas,
+        COUNT(DISTINCT CASE WHEN i.prioridad = 'media' THEN i.id END) as incidencias_medias,
+        COUNT(DISTINCT CASE WHEN i.prioridad = 'baja' THEN i.id END) as incidencias_bajas
+      FROM tecnico t
+      LEFT JOIN orden_servicio os ON t.id = os.tecnico_asignado${fechaConditions}
+      LEFT JOIN incidencia i ON os.id = i.orden_id
+      WHERE t.activo = true
+      GROUP BY t.id
+    `;
 
- // Header
- let yPos = addHeader(doc, 'Reporte de Desempeno de Tecnicos');
+    const resultIncidencias = await pool.query(queryIncidencias, params);
+    const incidenciasPorTecnico = resultIncidencias.rows;
 
- // Filtros
- doc.fontSize(10).fillColor(COLORS.secondary);
- if (fechaInicio || fechaFin) {
- doc.text('Periodo:', 50, yPos);
- yPos += 15;
- if (fechaInicio) doc.text(`- Desde: ${formatDate(fechaInicio)}`, 60, yPos);
- if (fechaInicio) yPos += 12;
- if (fechaFin) doc.text(`- Hasta: ${formatDate(fechaFin)}`, 60, yPos);
- if (fechaFin) yPos += 12;
- yPos += 10;
- }
+    // ===== 4. PRODUCTIVIDAD - EFICIENCIA =====
+    let queryEficiencia = `
+      SELECT 
+        t.id as tecnico_id,
+        COUNT(CASE WHEN os.tiempo_real_horas <= os.tiempo_estimado_horas THEN 1 END) as ordenes_a_tiempo,
+        COUNT(CASE WHEN os.tiempo_real_horas > os.tiempo_estimado_horas THEN 1 END) as ordenes_con_retraso,
+        ROUND(AVG(CASE 
+          WHEN os.tiempo_real_horas IS NOT NULL AND os.tiempo_estimado_horas IS NOT NULL 
+          THEN (os.tiempo_real_horas / os.tiempo_estimado_horas) * 100 
+        END)::numeric, 2) as porcentaje_eficiencia
+      FROM tecnico t
+      LEFT JOIN orden_servicio os ON t.id = os.tecnico_asignado${fechaConditions}
+      WHERE t.activo = true
+      GROUP BY t.id
+    `;
 
- // Resumen general
- const totalCompletadas = tecnicos.reduce((sum, t) => sum + parseInt(t.ordenes_completadas), 0);
- const totalEnProceso = tecnicos.reduce((sum, t) => sum + parseInt(t.ordenes_en_proceso), 0);
+    const resultEficiencia = await pool.query(queryEficiencia, params);
+    const eficienciaPorTecnico = resultEficiencia.rows;
 
- doc.fontSize(12).fillColor(COLORS.dark);
- doc.text(`Total tecnicos activos: ${tecnicos.length}`, 50, yPos);
- yPos += 15;
- doc.text(`Ordenes completadas (todos): ${totalCompletadas}`, 50, yPos);
- yPos += 15;
- doc.text(`Ordenes en proceso (todos): ${totalEnProceso}`, 50, yPos);
- yPos += 30;
+    // ===== GENERAR PDF =====
+    const doc = new PDFDocument({ 
+      margin: 40, 
+      size: 'letter',
+      bufferPages: true
+    });
+    
+    const buffers = [];
 
- // Tabla de tecnicos
- tecnicos.forEach((tecnico, index) => {
- if (yPos > 680) {
- doc.addPage(); pageNum++;
- yPos = 50;
- }
+    doc.on('data', buffers.push.bind(buffers));
+    doc.on('end', () => {
+      const pdfData = Buffer.concat(buffers);
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', 'attachment; filename=reporte-tecnicos-completo.pdf');
+      res.send(pdfData);
+    });
 
- // Fondo alternado
- if (index % 2 === 0) {
- doc.rect(45, yPos - 5, 510, 95).fillColor(COLORS.light).fill();
- }
+    // Función auxiliar para limpiar caracteres especiales
+    const limpiarTexto = (texto) => {
+      if (!texto) return '';
+      return texto
+        .replace(/á/g, 'a')
+        .replace(/é/g, 'e')
+        .replace(/í/g, 'i')
+        .replace(/ó/g, 'o')
+        .replace(/ú/g, 'u')
+        .replace(/ñ/g, 'n')
+        .replace(/Á/g, 'A')
+        .replace(/É/g, 'E')
+        .replace(/Í/g, 'I')
+        .replace(/Ó/g, 'O')
+        .replace(/Ú/g, 'U')
+        .replace(/Ñ/g, 'N');
+    };
 
- // Nombre del tecnico
- doc.fontSize(12).fillColor(COLORS.primary);
- doc.text(tecnico.nombre, 50, yPos, { bold: true });
+    // ===== PORTADA =====
+    doc.fontSize(28).fillColor('#1a1a1a').font('Helvetica-Bold')
+       .text('DIAMANTE MOTORS', { align: 'center' });
+    
+    doc.moveDown(0.5);
+    doc.fontSize(20).fillColor('#4a4a4a').font('Helvetica')
+       .text('Reporte de Desempeno de Tecnicos', { align: 'center' });
+    
+    doc.moveDown(2);
+    
+    // Período
+    if (fechaInicio && fechaFin) {
+      doc.fontSize(12).fillColor('#666')
+         .text(`Periodo: ${new Date(fechaInicio).toLocaleDateString('es-MX')} - ${new Date(fechaFin).toLocaleDateString('es-MX')}`, { align: 'center' });
+    } else {
+      doc.fontSize(12).fillColor('#666')
+         .text('Periodo: Historico completo', { align: 'center' });
+    }
+    
+    doc.moveDown(0.5);
+    doc.fontSize(10).fillColor('#999')
+       .text(`Generado: ${new Date().toLocaleDateString('es-MX')} ${new Date().toLocaleTimeString('es-MX')}`, { align: 'center' });
+    
+    doc.moveDown(3);
+    
+    // Resumen ejecutivo
+    doc.fontSize(14).fillColor('#1a1a1a').font('Helvetica-Bold')
+       .text('RESUMEN EJECUTIVO', { underline: true });
+    
+    doc.moveDown(1);
+    doc.fontSize(11).font('Helvetica').fillColor('#333');
+    
+    const totalOrdenes = tecnicos.reduce((sum, t) => sum + parseInt(t.total_ordenes || 0), 0);
+    const totalCompletadas = tecnicos.reduce((sum, t) => sum + parseInt(t.ordenes_completadas || 0), 0);
+    const totalEnProceso = tecnicos.reduce((sum, t) => sum + parseInt(t.ordenes_en_proceso || 0), 0);
+    
+    doc.text(`- Tecnicos activos: ${tecnicos.length}`);
+    doc.text(`- Total de ordenes: ${totalOrdenes}`);
+    doc.text(`- Ordenes completadas: ${totalCompletadas}`);
+    doc.text(`- Ordenes en proceso: ${totalEnProceso}`);
+    
+    // ===== DETALLE POR TÉCNICO =====
+    tecnicos.forEach((tecnico, index) => {
+      // Nueva página para cada técnico
+      doc.addPage();
+      
+      // Encabezado del técnico
+      doc.rect(40, 40, 535, 60).fill('#2c3e50');
+      doc.fillColor('#fff').fontSize(18).font('Helvetica-Bold')
+         .text(tecnico.nombre, 50, 55);
+      
+      doc.fontSize(10).font('Helvetica')
+         .text(`Nivel ${tecnico.nivel_tecnico || 'N/A'} - ${limpiarTexto(tecnico.especialidad) || 'Sin especialidad'}`, 50, 80);
+      
+      let yPos = 120;
+      
+      // ===== SECCIÓN 1: MÉTRICAS GENERALES =====
+      doc.fillColor('#2c3e50').fontSize(13).font('Helvetica-Bold')
+         .text('METRICAS GENERALES', 50, yPos);
+      
+      yPos += 25;
+      
+      // Crear cuadros de métricas
+      const metricas = [
+        { label: 'Total Ordenes', value: tecnico.total_ordenes || 0, color: '#3498db' },
+        { label: 'Completadas', value: tecnico.ordenes_completadas || 0, color: '#27ae60' },
+        { label: 'En Proceso', value: tecnico.ordenes_en_proceso || 0, color: '#f39c12' },
+        { label: 'En Espera', value: tecnico.ordenes_en_espera || 0, color: '#95a5a6' }
+      ];
+      
+      let xPos = 50;
+      metricas.forEach(metrica => {
+        doc.rect(xPos, yPos, 120, 60).fillAndStroke(metrica.color, '#fff');
+        doc.fillColor('#fff').fontSize(24).font('Helvetica-Bold')
+           .text(metrica.value, xPos, yPos + 10, { width: 120, align: 'center' });
+        doc.fontSize(9).font('Helvetica')
+           .text(metrica.label, xPos, yPos + 40, { width: 120, align: 'center' });
+        xPos += 130;
+      });
+      
+      yPos += 80;
+      
+      // ===== SECCIÓN 2: TIPOS DE SERVICIO =====
+      doc.fontSize(13).fillColor('#2c3e50').font('Helvetica-Bold')
+         .text('TIPOS DE SERVICIO REALIZADOS', 50, yPos);
+      
+      yPos += 20;
+      
+      const tiposDelTecnico = tiposPorTecnico.filter(t => t.tecnico_id === tecnico.id);
+      
+      if (tiposDelTecnico.length > 0) {
+        doc.fontSize(10).fillColor('#555').font('Helvetica');
+        tiposDelTecnico.forEach(tipo => {
+          const porcentaje = ((tipo.cantidad / (tecnico.total_ordenes || 1)) * 100).toFixed(1);
+          doc.text(`- ${tipo.tipo_servicio}: ${tipo.cantidad} ordenes (${porcentaje}%) - ${tipo.completadas} completadas`, 60, yPos);
+          yPos += 18;
+        });
+      } else {
+        doc.fontSize(10).fillColor('#999').font('Helvetica-Oblique')
+           .text('Sin servicios registrados en este periodo', 60, yPos);
+        yPos += 18;
+      }
+      
+      yPos += 15;
+      
+      // ===== SECCIÓN 3: CALIDAD DEL TRABAJO =====
+      doc.fontSize(13).fillColor('#2c3e50').font('Helvetica-Bold')
+         .text('CALIDAD DEL TRABAJO', 50, yPos);
+      
+      yPos += 20;
+      
+      const incidencias = incidenciasPorTecnico.find(i => i.tecnico_id === tecnico.id);
+      
+      if (incidencias && parseInt(incidencias.ordenes_totales) > 0) {
+        const tasaIncidencias = ((parseInt(incidencias.total_incidencias) / parseInt(incidencias.ordenes_totales)) * 100).toFixed(1);
+        const ordenesLimpias = parseInt(incidencias.ordenes_totales) - parseInt(incidencias.total_incidencias);
+        
+        doc.fontSize(10).fillColor('#555').font('Helvetica');
+        doc.text(`- Ordenes sin incidencias: ${ordenesLimpias} de ${incidencias.ordenes_totales} (${(100 - tasaIncidencias).toFixed(1)}%)`, 60, yPos);
+        yPos += 18;
+        doc.text(`- Total de incidencias: ${incidencias.total_incidencias}`, 60, yPos);
+        yPos += 18;
+        
+        if (parseInt(incidencias.total_incidencias) > 0) {
+          doc.text(`  * Prioridad alta: ${incidencias.incidencias_altas || 0}`, 70, yPos);
+          yPos += 15;
+          doc.text(`  * Prioridad media: ${incidencias.incidencias_medias || 0}`, 70, yPos);
+          yPos += 15;
+          doc.text(`  * Prioridad baja: ${incidencias.incidencias_bajas || 0}`, 70, yPos);
+          yPos += 18;
+        }
+      } else {
+        doc.fontSize(10).fillColor('#27ae60').font('Helvetica-Bold')
+           .text('Sin incidencias registradas', 60, yPos);
+        yPos += 18;
+      }
+      
+      yPos += 15;
+      
+      // ===== SECCIÓN 4: EFICIENCIA Y TIEMPOS =====
+      doc.fontSize(13).fillColor('#2c3e50').font('Helvetica-Bold')
+         .text('PRODUCTIVIDAD Y EFICIENCIA', 50, yPos);
+      
+      yPos += 20;
+      
+      const eficiencia = eficienciaPorTecnico.find(e => e.tecnico_id === tecnico.id);
+      
+      doc.fontSize(10).fillColor('#555').font('Helvetica');
+      
+      if (tecnico.tiempo_promedio_real) {
+        doc.text(`- Tiempo promedio por orden: ${parseFloat(tecnico.tiempo_promedio_real).toFixed(1)} horas`, 60, yPos);
+        yPos += 18;
+      }
+      
+      if (eficiencia && eficiencia.porcentaje_eficiencia) {
+        const eficienciaColor = eficiencia.porcentaje_eficiencia <= 100 ? '#27ae60' : '#e74c3c';
+        doc.text(`- Eficiencia: `, 60, yPos, { continued: true });
+        doc.fillColor(eficienciaColor).font('Helvetica-Bold')
+           .text(`${eficiencia.porcentaje_eficiencia}%`, { continued: false });
+        yPos += 18;
+        
+        doc.fillColor('#555').font('Helvetica');
+        doc.text(`- Ordenes a tiempo: ${eficiencia.ordenes_a_tiempo || 0}`, 60, yPos);
+        yPos += 18;
+        doc.text(`- Ordenes con retraso: ${eficiencia.ordenes_con_retraso || 0}`, 60, yPos);
+        yPos += 18;
+      } else {
+        doc.fillColor('#999').font('Helvetica-Oblique')
+           .text('No hay datos suficientes para calcular eficiencia', 60, yPos);
+        yPos += 18;
+      }
+      
+      // Pie de página - EN LA MISMA PÁGINA
+      doc.fontSize(8).fillColor('#999')
+         .text(`Pagina ${index + 2} | ${tecnico.email || 'Sin email'}`, 40, 730, { width: 535, align: 'center' });
+    });
+    
+    // ===== PÁGINA FINAL: RANKING Y COMPARATIVA =====
+    doc.addPage();
+    
+    doc.fontSize(18).fillColor('#2c3e50').font('Helvetica-Bold')
+       .text('RANKING COMPARATIVO', 40, 60);
+    
+    doc.moveDown(2);
+    
+    // Ranking por productividad
+    doc.fontSize(14).fillColor('#1a1a1a').font('Helvetica-Bold')
+       .text('Por Productividad (ordenes completadas):', 50);
+    doc.moveDown(0.5);
+    
+    const tecnicosOrdenados = [...tecnicos].sort((a, b) => 
+      parseInt(b.ordenes_completadas || 0) - parseInt(a.ordenes_completadas || 0)
+    );
+    
+    doc.fontSize(10).font('Helvetica').fillColor('#333');
+    tecnicosOrdenados.forEach((tec, idx) => {
+      const ordenes = parseInt(tec.ordenes_completadas || 0);
+      if (ordenes > 0) {
+        doc.text(`${idx + 1}. ${tec.nombre} - ${ordenes} ordenes completadas`, 60);
+      }
+    });
+    
+    doc.moveDown(2);
+    
+    // Ranking por calidad
+    doc.fontSize(14).fillColor('#1a1a1a').font('Helvetica-Bold')
+       .text('Por Calidad (% ordenes sin incidencias):', 50);
+    doc.moveDown(0.5);
+    
+    const tecnicosCalidad = tecnicos.map(tec => {
+      const inc = incidenciasPorTecnico.find(i => i.tecnico_id === tec.id);
+      const ordenes = parseInt(inc?.ordenes_totales || 0);
+      const incidencias = parseInt(inc?.total_incidencias || 0);
+      const porcentajeLimpio = ordenes > 0 ? ((ordenes - incidencias) / ordenes * 100).toFixed(1) : 0;
+      return { ...tec, porcentajeLimpio, ordenes };
+    }).sort((a, b) => parseFloat(b.porcentajeLimpio) - parseFloat(a.porcentajeLimpio));
+    
+    doc.fontSize(10).font('Helvetica').fillColor('#333');
+    tecnicosCalidad.forEach((tec, idx) => {
+      if (tec.ordenes > 0) {
+        doc.text(`${idx + 1}. ${tec.nombre} - ${tec.porcentajeLimpio}% ordenes sin incidencias`, 60);
+      }
+    });
+    
+    doc.moveDown(2);
+    
+    // Ranking por eficiencia
+    doc.fontSize(14).fillColor('#1a1a1a').font('Helvetica-Bold')
+       .text('Por Eficiencia (tiempo real vs estimado):', 50);
+    doc.moveDown(0.5);
+    
+    const tecnicosEficiencia = tecnicos.map(tec => {
+      const ef = eficienciaPorTecnico.find(e => e.tecnico_id === tec.id);
+      return { ...tec, eficiencia: ef?.porcentaje_eficiencia || null };
+    }).filter(t => t.eficiencia !== null)
+      .sort((a, b) => parseFloat(a.eficiencia) - parseFloat(b.eficiencia));
+    
+    doc.fontSize(10).font('Helvetica').fillColor('#333');
+    if (tecnicosEficiencia.length > 0) {
+      tecnicosEficiencia.forEach((tec, idx) => {
+        doc.text(`${idx + 1}. ${tec.nombre} - ${tec.eficiencia}% eficiencia`, 60);
+      });
+    } else {
+      doc.fillColor('#999').font('Helvetica-Oblique')
+         .text('No hay datos suficientes para calcular ranking de eficiencia', 60);
+    }
+    
+    // Pie de página final - EN LA MISMA PÁGINA
+    doc.fontSize(8).fillColor('#999')
+       .text(`Pagina ${tecnicos.length + 2} | Fin del reporte`, 40, 730, { width: 535, align: 'center' });
 
- // Metricas
- doc.fontSize(9).fillColor(COLORS.secondary);
- doc.text(`Email: ${tecnico.email}`, 50, yPos + 18);
+    doc.end();
+    
+    console.log('✓ PDF generado exitosamente');
 
- doc.fontSize(10).fillColor(COLORS.dark);
- doc.text(`Completadas: ${tecnico.ordenes_completadas}`, 50, yPos + 35);
- doc.text(`En proceso: ${tecnico.ordenes_en_proceso}`, 50, yPos + 50);
- doc.text(`Total: ${tecnico.total_ordenes}`, 50, yPos + 65);
-
- // Tiempos promedio
- const tiempoReal = parseFloat(tecnico.tiempo_promedio_real);
- const tiempoEst = parseFloat(tecnico.tiempo_promedio_estimado);
- 
- doc.text(`Tiempo promedio: ${tiempoReal ? tiempoReal.toFixed(1) + 'h' : 'N/A'}`, 300, yPos + 35);
- 
- if (tiempoReal && tiempoEst) {
- const eficiencia = ((tiempoEst / tiempoReal) * 100).toFixed(0);
- const efColor = eficiencia >= 90 ? COLORS.success : eficiencia >= 70 ? COLORS.warning : COLORS.danger;
- doc.fillColor(efColor);
- doc.text(`Eficiencia: ${eficiencia}%`, 300, yPos + 50);
- }
-
- yPos += 105;
- });
-
- addFooter(doc, pageNum);
- doc.end();
-
- stream.on('finish', () => {
- res.download(filepath, filename, (err) => {
- if (err) console.error('Error al descargar PDF:', err);
- fs.unlink(filepath, (unlinkErr) => {
- if (unlinkErr) console.error('Error al eliminar temp file:', unlinkErr);
- });
- });
- });
-
- } catch (error) {
- console.error('Error al generar reporte de tecnicos:', error);
- res.status(500).json({ error: 'Error al generar reporte de tecnicos' });
- }
+  } catch (error) {
+    console.error('Error generando reporte de técnicos:', error);
+    res.status(500).json({ 
+      message: 'Error al generar el reporte', 
+      error: error.message 
+    });
+  }
 };
 
-// REPORTE 3: Inventario
 const generarReporteInventario = async (req, res) => {
  const { fechaInicio, fechaFin, categoria } = req.query;
 
@@ -809,3 +1068,4 @@ module.exports = {
  generarReporteTecnicos,
  generarReporteInventario
 };
+

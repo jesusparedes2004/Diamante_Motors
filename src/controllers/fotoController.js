@@ -87,19 +87,54 @@ const getFotosPorOrden = async (req, res) => {
   try {
     // Si es una orden remota de Neon (prefijos R- o N-)
     if (String(ordenId).startsWith('R-') || String(ordenId).startsWith('N-')) {
-      // Las órdenes remotas aún no tienen sistema de fotos implementado
-      // Retornar array vacío para evitar errores
-      return res.json([]);
-      
-      /* TODO: Implementar cuando tu compañero agregue tabla de fotos en Neon
       if (!neonPool) return res.json([]);
+      
       const idIngreso = ordenId.replace(/^[RN]-/, '');
-      const neonResult = await neonPool.query(
+      
+      // Obtener fotos desde Neon
+      const fotosResult = await neonPool.query(
         'SELECT id_foto, id_ingreso, imagen, descripcion, creado_en FROM foto_ingreso WHERE id_ingreso = $1 ORDER BY creado_en ASC',
         [idIngreso]
       );
-      // ... mapear fotos
-      */
+      
+      // Obtener videos desde Neon
+      const videosResult = await neonPool.query(
+        'SELECT id_video, id_ingreso, video, descripcion, creado_en FROM video_ingreso WHERE id_ingreso = $1 ORDER BY creado_en ASC',
+        [idIngreso]
+      );
+      
+      // Convertir fotos binarias a base64
+      const fotos = fotosResult.rows.map(foto => ({
+        id: `foto-${foto.id_foto}`,
+        orden_id: ordenId,
+        tipo: 'ingreso',
+        nombre_archivo: `foto_${foto.id_foto}.jpg`,
+        fecha_captura: foto.creado_en,
+        descripcion: foto.descripcion,
+        es_video: false,
+        // Convertir buffer a base64 para mostrar en el frontend
+        data_url: `data:image/jpeg;base64,${foto.imagen.toString('base64')}`
+      }));
+      
+      // Convertir videos binarios a base64
+      const videos = videosResult.rows.map(video => ({
+        id: `video-${video.id_video}`,
+        orden_id: ordenId,
+        tipo: 'ingreso',
+        nombre_archivo: `video_${video.id_video}.mp4`,
+        fecha_captura: video.creado_en,
+        descripcion: video.descripcion,
+        es_video: true,
+        // Convertir buffer a base64 para mostrar en el frontend
+        data_url: `data:video/mp4;base64,${video.video.toString('base64')}`
+      }));
+      
+      // Combinar fotos y videos
+      const medios = [...fotos, ...videos].sort((a, b) => 
+        new Date(a.fecha_captura) - new Date(b.fecha_captura)
+      );
+      
+      return res.json(medios);
     }
 
     // Orden local
