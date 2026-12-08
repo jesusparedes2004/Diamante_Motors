@@ -17,6 +17,7 @@ const piezasPendientesRoutes = require('./routes/piezasPendientes');
 const proveedorRoutes = require('./routes/proveedor');
 const refaccionesRoutes = require('./routes/refacciones');
 const tecnicoRoutes = require('./routes/tecnico');
+const reportesRoutes = require('./routes/reportes');
 
 // Middlewares globales
 const corsOptions = {
@@ -41,6 +42,7 @@ app.use('/api/piezas-pendientes', piezasPendientesRoutes);
 app.use('/api/proveedor', proveedorRoutes);
 app.use('/api/refacciones', refaccionesRoutes);
 app.use('/api/tecnicos', tecnicoRoutes);
+app.use('/api/reportes', reportesRoutes);
 
 // Ruta de prueba
 app.get('/', (req, res) => {
