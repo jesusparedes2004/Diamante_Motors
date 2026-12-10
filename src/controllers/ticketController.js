@@ -1,33 +1,45 @@
-const pool = require('../config/db');
+const neonPool = require('../config/neonDb');
 
-// GET /api/tickets - Obtener todos los tickets (con filtro opcional)
+// GET /api/tickets - Obtener tickets del usuario actual (con filtro opcional)
 exports.getTickets = async (req, res) => {
   try {
-    const { estado } = req.query;
+    const { estado, usuario_id } = req.query;
+    
+    console.log('🔍 Obteniendo tickets de Neon para usuario:', usuario_id, 'filtro estado:', estado);
+    
+    if (!usuario_id) {
+      return res.status(400).json({ error: 'Se requiere usuario_id en query params' });
+    }
     
     let query = `
       SELECT 
         t.*,
-        u1.nombre_completo as creador_nombre,
-        u2.nombre_completo as tecnico_nombre
+        u.nombre as usuario_nombre,
+        u.correo as usuario_email
       FROM ticket t
-      LEFT JOIN usuario u1 ON t.usuario_creador_id = u1.id
-      LEFT JOIN usuario u2 ON t.tecnico_asignado_id = u2.id
+      LEFT JOIN usuario u ON t.id_usuario_reporte = u.id_usuario
+      WHERE t.id_usuario_reporte = $1
     `;
     
-    const params = [];
+    const params = [usuario_id];
+    
     if (estado && estado !== 'todos') {
-      query += ' WHERE t.estado = $1';
+      query += ' AND t.estado = $2';
       params.push(estado);
     }
     
-    query += ' ORDER BY t.fecha_creacion DESC';
+    query += ' ORDER BY t.creado_en DESC';
     
-    const { rows } = await pool.query(query, params);
+    console.log('📊 Query:', query);
+    console.log('📊 Params:', params);
+    
+    const { rows } = await neonPool.query(query, params);
+    console.log('✅ Tickets encontrados en Neon:', rows.length);
     res.json(rows);
   } catch (err) {
-    console.error('Error al obtener tickets:', err);
-    res.status(500).json({ error: 'Error al obtener tickets' });
+    console.error('❌ Error al obtener tickets de Neon:', err.message);
+    console.error('Stack:', err.stack);
+    res.status(500).json({ error: 'Error al obtener tickets', detalle: err.message });
   }
 };
 
@@ -36,15 +48,14 @@ exports.getTicketById = async (req, res) => {
   try {
     const { id } = req.params;
     
-    const { rows } = await pool.query(`
+    const { rows } = await neonPool.query(`
       SELECT 
         t.*,
-        u1.nombre_completo as creador_nombre,
-        u2.nombre_completo as tecnico_nombre
+        u.nombre as usuario_nombre,
+        u.correo as usuario_email
       FROM ticket t
-      LEFT JOIN usuario u1 ON t.usuario_creador_id = u1.id
-      LEFT JOIN usuario u2 ON t.tecnico_asignado_id = u2.id
-      WHERE t.id = $1
+      LEFT JOIN usuario u ON t.id_usuario_reporte = u.id_usuario
+      WHERE t.id_ticket = $1
     `, [id]);
     
     if (rows.length === 0) {
@@ -67,35 +78,37 @@ exports.createTicket = async (req, res) => {
       corporativo,
       agencia,
       sucursal,
-      producto_servicio,
+      producto,
       modulo,
       categoria,
       prioridad,
-      usuario_creador_id
+      id_usuario_reporte
     } = req.body;
     
-    if (!titulo || !descripcion || !prioridad) {
-      return res.status(400).json({ error: 'Faltan campos requeridos: titulo, descripcion, prioridad' });
+    console.log('📝 Creando ticket en Neon:', { titulo, prioridad, id_usuario_reporte });
+    
+    if (!titulo || !descripcion || !prioridad || !id_usuario_reporte) {
+      return res.status(400).json({ error: 'Faltan campos requeridos: titulo, descripcion, prioridad, id_usuario_reporte' });
     }
     
-    const { rows } = await pool.query(`
+    const { rows } = await neonPool.query(`
       INSERT INTO ticket (
-        titulo, descripcion, corporativo, agencia, sucursal,
-        producto_servicio, modulo, categoria, prioridad, usuario_creador_id
+        id_usuario_reporte, titulo, descripcion, corporativo, agencia, sucursal,
+        producto, modulo, categoria, prioridad, estado, usuario_puede_escribir
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'abierto', false)
       RETURNING *
     `, [
-      titulo, descripcion, corporativo || 'Diamante Motors', 
-      agencia || 'Mitsubishi', sucursal, producto_servicio,
-      modulo, categoria, prioridad, usuario_creador_id
+      id_usuario_reporte, titulo, descripcion, corporativo || 'Diamante Motors', 
+      agencia || 'Mitsubishi', sucursal, producto,
+      modulo, categoria, prioridad
     ]);
     
-    console.log(`✅ Ticket #${rows[0].id} creado: ${titulo}`);
+    console.log(`✅ Ticket #${rows[0].id_ticket} creado en Neon: ${titulo}`);
     res.status(201).json(rows[0]);
   } catch (err) {
-    console.error('Error al crear ticket:', err);
-    res.status(500).json({ error: 'Error al crear ticket' });
+    console.error('❌ Error al crear ticket en Neon:', err.message);
+    res.status(500).json({ error: 'Error al crear ticket', detalle: err.message });
   }
 };
 
@@ -114,13 +127,13 @@ exports.updateTicket = async (req, res) => {
     const setClause = keys.map((key, i) => `${key} = $${i + 2}`).join(', ');
     const values = keys.map(key => campos[key]);
     
-    // Si se cierra el ticket, agregar fecha_cierre
-    if (campos.estado === 'cerrado' && !campos.fecha_cierre) {
-      setClause += ', fecha_cierre = CURRENT_TIMESTAMP';
+    // Si se cierra el ticket, agregar cerrado_en
+    if (campos.estado === 'cerrado' && !campos.cerrado_en) {
+      setClause += ', cerrado_en = CURRENT_TIMESTAMP';
     }
     
-    const { rows } = await pool.query(
-      `UPDATE ticket SET ${setClause} WHERE id = $1 RETURNING *`,
+    const { rows } = await neonPool.query(
+      `UPDATE ticket SET ${setClause} WHERE id_ticket = $1 RETURNING *`,
       [id, ...values]
     );
     
@@ -141,7 +154,7 @@ exports.deleteTicket = async (req, res) => {
   try {
     const { id } = req.params;
     
-    const { rowCount } = await pool.query('DELETE FROM ticket WHERE id = $1', [id]);
+    const { rowCount } = await neonPool.query('DELETE FROM ticket WHERE id_ticket = $1', [id]);
     
     if (rowCount === 0) {
       return res.status(404).json({ error: 'Ticket no encontrado' });
@@ -160,15 +173,15 @@ exports.getMensajesTicket = async (req, res) => {
   try {
     const { id } = req.params;
     
-    const { rows } = await pool.query(`
+    const { rows } = await neonPool.query(`
       SELECT 
         m.*,
-        u.nombre_completo as usuario_nombre,
-        u.email as usuario_email
+        u.nombre as usuario_nombre,
+        u.correo as usuario_email
       FROM mensaje_ticket m
-      LEFT JOIN usuario u ON m.usuario_id = u.id
-      WHERE m.ticket_id = $1
-      ORDER BY m.fecha_envio ASC
+      LEFT JOIN usuario u ON m.id_usuario = u.id_usuario
+      WHERE m.id_ticket = $1
+      ORDER BY m.creado_en ASC
     `, [id]);
     
     res.json(rows);
@@ -182,36 +195,81 @@ exports.getMensajesTicket = async (req, res) => {
 exports.enviarMensaje = async (req, res) => {
   try {
     const { id } = req.params;
-    const { usuario_id, mensaje } = req.body;
+    const { id_usuario, contenido } = req.body;
     
-    if (!mensaje || mensaje.trim() === '') {
+    if (!contenido || contenido.trim() === '') {
       return res.status(400).json({ error: 'El mensaje no puede estar vacío' });
     }
     
-    const { rows } = await pool.query(`
-      INSERT INTO mensaje_ticket (ticket_id, usuario_id, mensaje)
+    // ✅ Verificar si el usuario tiene permiso para escribir
+    const ticketCheck = await neonPool.query(
+      'SELECT usuario_puede_escribir, id_usuario_reporte FROM ticket WHERE id_ticket = $1',
+      [id]
+    );
+    
+    if (ticketCheck.rows.length === 0) {
+      return res.status(404).json({ error: 'Ticket no encontrado' });
+    }
+    
+    const { usuario_puede_escribir, id_usuario_reporte } = ticketCheck.rows[0];
+    
+    // Si el usuario NO puede escribir Y NO es el creador del ticket, rechazar
+    if (!usuario_puede_escribir && id_usuario !== id_usuario_reporte) {
+      return res.status(403).json({ 
+        error: 'No tienes permiso para escribir en este ticket. Espera autorización del técnico.' 
+      });
+    }
+    
+    const { rows } = await neonPool.query(`
+      INSERT INTO mensaje_ticket (id_ticket, id_usuario, contenido)
       VALUES ($1, $2, $3)
       RETURNING *
-    `, [id, usuario_id || null, mensaje]);
+    `, [id, id_usuario || null, contenido]);
     
-    // Actualizar fecha_actualizacion del ticket
-    await pool.query(
-      'UPDATE ticket SET fecha_actualizacion = CURRENT_TIMESTAMP WHERE id = $1',
+    // Actualizar actualizado_en del ticket
+    await neonPool.query(
+      'UPDATE ticket SET actualizado_en = CURRENT_TIMESTAMP WHERE id_ticket = $1',
       [id]
     );
     
     console.log(`💬 Mensaje enviado en ticket #${id}`);
     res.status(201).json(rows[0]);
   } catch (err) {
-    console.error('Error al enviar mensaje:', err);
+    console.error('❌ Error al enviar mensaje:', err.message);
+    console.error('Stack:', err.stack);
     res.status(500).json({ error: 'Error al enviar mensaje' });
+  }
+};
+
+// PUT /api/tickets/:id/autorizar-escritura - Autorizar escritura en un ticket (solo técnico/admin)
+exports.autorizarEscritura = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { autorizado } = req.body; // true o false
+    
+    console.log(`🔓 Autorizando escritura en ticket #${id}: ${autorizado}`);
+    
+    const { rows } = await neonPool.query(
+      'UPDATE ticket SET usuario_puede_escribir = $1, actualizado_en = CURRENT_TIMESTAMP WHERE id_ticket = $2 RETURNING *',
+      [autorizado, id]
+    );
+    
+    if (rows.length === 0) {
+      return res.status(404).json({ error: 'Ticket no encontrado' });
+    }
+    
+    console.log(`✅ Permiso de escritura ${autorizado ? 'otorgado' : 'revocado'} en ticket #${id}`);
+    res.json(rows[0]);
+  } catch (err) {
+    console.error('❌ Error al autorizar escritura:', err.message);
+    res.status(500).json({ error: 'Error al autorizar escritura' });
   }
 };
 
 // GET /api/tickets/stats - Estadísticas de tickets
 exports.getEstadisticas = async (req, res) => {
   try {
-    const { rows } = await pool.query(`
+    const { rows } = await neonPool.query(`
       SELECT 
         COUNT(*) as total,
         COUNT(*) FILTER (WHERE estado = 'abierto') as abiertos,

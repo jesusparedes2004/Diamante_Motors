@@ -12,6 +12,10 @@ export default function CentroAyuda() {
   const [nuevoMensaje, setNuevoMensaje] = useState('');
   const [cargando, setCargando] = useState(true);
   const [modoEscribir, setModoEscribir] = useState(false);
+  
+  // TODO: Obtener del contexto de autenticación real
+  // Por ahora usamos ID temporal para pruebas
+  const usuario_id = 1; // CAMBIAR: obtener del contexto de auth
 
   useEffect(() => {
     cargarTickets();
@@ -20,11 +24,13 @@ export default function CentroAyuda() {
   const cargarTickets = async () => {
     try {
       setCargando(true);
+      console.log('🔄 Cargando tickets del usuario:', usuario_id, 'filtro:', filtroEstado);
       const estado = filtroEstado === 'todos' ? null : filtroEstado;
-      const data = await getTickets(estado);
+      const data = await getTickets(usuario_id, estado);
+      console.log('✅ Tickets cargados:', data.length);
       setTickets(data);
     } catch (err) {
-      console.error('Error cargando tickets:', err);
+      console.error('❌ Error cargando tickets:', err);
     } finally {
       setCargando(false);
     }
@@ -33,10 +39,11 @@ export default function CentroAyuda() {
   const abrirChat = async (ticket) => {
     setTicketSeleccionado(ticket);
     setModalChatAbierto(true);
-    setModoEscribir(false);
+    setModoEscribir(ticket.usuario_puede_escribir === true);
     
     try {
-      const msgs = await getMensajesTicket(ticket.id);
+      console.log('📨 Cargando mensajes del ticket:', ticket.id_ticket);
+      const msgs = await getMensajesTicket(ticket.id_ticket);
       setMensajes(msgs);
     } catch (err) {
       console.error('Error cargando mensajes:', err);
@@ -47,14 +54,17 @@ export default function CentroAyuda() {
     if (!nuevoMensaje.trim()) return;
     
     try {
-      await enviarMensaje(ticketSeleccionado.id, nuevoMensaje);
+      console.log('📤 Enviando mensaje al ticket:', ticketSeleccionado.id_ticket);
+      await enviarMensaje(ticketSeleccionado.id_ticket, { contenido: nuevoMensaje, id_usuario: usuario_id });
       
-      // Recargar mensajes
-      const msgs = await getMensajesTicket(ticketSeleccionado.id);
+      // Recargar mensajes inmediatamente
+      const msgs = await getMensajesTicket(ticketSeleccionado.id_ticket);
       setMensajes(msgs);
       setNuevoMensaje('');
+      console.log('✅ Mensaje enviado');
     } catch (err) {
-      console.error('Error enviando mensaje:', err);
+      console.error('❌ Error enviando mensaje:', err);
+      alert('❌ ' + (err.response?.data?.error || 'Error al enviar mensaje'));
     }
   };
 
@@ -149,8 +159,8 @@ export default function CentroAyuda() {
                 </tr>
               ) : (
                 tickets.map(ticket => (
-                  <tr key={ticket.id}>
-                    <td>#{ticket.id}</td>
+                  <tr key={ticket.id_ticket}>
+                    <td>#{ticket.id_ticket}</td>
                     <td>{ticket.titulo}</td>
                     <td>{ticket.categoria || '-'}</td>
                     <td>
@@ -182,6 +192,7 @@ export default function CentroAyuda() {
       {/* Modal Nuevo Ticket */}
       {modalNuevoAbierto && (
         <ModalNuevoTicket
+          usuario_id={usuario_id}
           onCerrar={() => setModalNuevoAbierto(false)}
           onGuardar={() => {
             setModalNuevoAbierto(false);
@@ -195,6 +206,7 @@ export default function CentroAyuda() {
         <ModalChat
           ticket={ticketSeleccionado}
           mensajes={mensajes}
+          setMensajes={setMensajes}
           nuevoMensaje={nuevoMensaje}
           setNuevoMensaje={setNuevoMensaje}
           modoEscribir={modoEscribir}
@@ -206,6 +218,8 @@ export default function CentroAyuda() {
             setMensajes([]);
             setNuevoMensaje('');
           }}
+          usuario_id={usuario_id}
+          filtroEstado={filtroEstado}
         />
       )}
     </div>
@@ -213,17 +227,18 @@ export default function CentroAyuda() {
 }
 
 // Componente Modal Nuevo Ticket
-function ModalNuevoTicket({ onCerrar, onGuardar }) {
+function ModalNuevoTicket({ usuario_id, onCerrar, onGuardar }) {
   const [form, setForm] = useState({
     titulo: '',
     descripcion: '',
     corporativo: 'Diamante Motors',
     agencia: 'Mitsubishi',
     sucursal: 'Villahermosa',
-    producto_servicio: '',
+    producto: '',
     modulo: '',
     categoria: '',
-    prioridad: 'media'
+    prioridad: 'media',
+    id_usuario_reporte: usuario_id
   });
 
   const handleSubmit = async (e) => {
@@ -235,12 +250,14 @@ function ModalNuevoTicket({ onCerrar, onGuardar }) {
     }
     
     try {
+      console.log('📝 Creando ticket:', form);
       await createTicket(form);
+      console.log('✅ Ticket creado exitosamente');
       alert('✅ Ticket creado exitosamente');
       onGuardar();
     } catch (err) {
-      console.error('Error creando ticket:', err);
-      alert('❌ Error al crear ticket');
+      console.error('❌ Error creando ticket:', err);
+      alert('❌ Error al crear ticket: ' + (err.response?.data?.error || err.message));
     }
   };
 
@@ -308,8 +325,8 @@ function ModalNuevoTicket({ onCerrar, onGuardar }) {
               <label>Producto/Servicio</label>
               <select 
                 className="select-ticket"
-                value={form.producto_servicio}
-                onChange={(e) => setForm({ ...form, producto_servicio: e.target.value })}
+                value={form.producto}
+                onChange={(e) => setForm({ ...form, producto: e.target.value })}
               >
                 <option value="">Seleccionar...</option>
                 <option>Sistema de Gestión</option>
@@ -396,8 +413,41 @@ function ModalNuevoTicket({ onCerrar, onGuardar }) {
   );
 }
 
-// Componente Modal Chat
-function ModalChat({ ticket, mensajes, nuevoMensaje, setNuevoMensaje, modoEscribir, setModoEscribir, onEnviar, onCerrar }) {
+// Componente Modal Chat con actualización automática
+function ModalChat({ ticket, mensajes, setMensajes, nuevoMensaje, setNuevoMensaje, modoEscribir, setModoEscribir, onEnviar, onCerrar, usuario_id, filtroEstado }) {
+  // Actualización automática cada 3 segundos
+  useEffect(() => {
+    const actualizarMensajesYPermisos = async () => {
+      try {
+        // Cargar mensajes actualizados
+        const msgs = await getMensajesTicket(ticket.id_ticket);
+        setMensajes(msgs);
+        
+        // Verificar si cambió el permiso de escritura
+        const ticketsActualizados = await getTickets(usuario_id, filtroEstado === 'todos' ? null : filtroEstado);
+        const ticketActualizado = ticketsActualizados.find(t => t.id_ticket === ticket.id_ticket);
+        
+        if (ticketActualizado) {
+          const puedeEscribir = ticketActualizado.usuario_puede_escribir;
+          if (puedeEscribir !== modoEscribir) {
+            console.log('🔄 Permiso de escritura actualizado:', puedeEscribir);
+            setModoEscribir(puedeEscribir);
+          }
+        }
+      } catch (err) {
+        console.error('❌ Error actualizando chat:', err);
+      }
+    };
+    
+    // Primera carga inmediata
+    actualizarMensajesYPermisos();
+    
+    // Polling cada 3 segundos
+    const interval = setInterval(actualizarMensajesYPermisos, 3000);
+    
+    return () => clearInterval(interval);
+  }, [ticket.id_ticket, usuario_id, filtroEstado]);
+
   const getEstadoBadgeClass = (estado) => {
     const map = { 'abierto': 'badge-warning', 'en_progreso': 'badge-info', 'cerrado': 'badge-success' };
     return map[estado] || 'badge-secondary';
@@ -413,7 +463,7 @@ function ModalChat({ ticket, mensajes, nuevoMensaje, setNuevoMensaje, modoEscrib
       <div className="modal-container modal-chat" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <div>
-            <h2 className="modal-title">Ticket #{ticket.id}</h2>
+            <h2 className="modal-title">Ticket #{ticket.id_ticket}</h2>
             <p className="ticket-titulo-chat">{ticket.titulo}</p>
           </div>
           <button className="modal-close" onClick={onCerrar}>✕</button>
@@ -429,41 +479,32 @@ function ModalChat({ ticket, mensajes, nuevoMensaje, setNuevoMensaje, modoEscrib
           <span className={`badge ${getPrioridadBadgeClass(ticket.prioridad)}`}>
             {ticket.prioridad.toUpperCase()}
           </span>
-
-          {!modoEscribir && (
-            <button 
-              className="btn-escribir"
-              onClick={() => setModoEscribir(true)}
-            >
-              ✓ Escribir
-            </button>
-          )}
         </div>
 
         <div className="modal-body chat-body">
           {mensajes.length === 0 ? (
             <div className="chat-vacio">
-              <p>No hay mensajes aún. ¡Inicia la conversación!</p>
+              <p>No hay mensajes aún. {modoEscribir ? '¡Inicia la conversación!' : '🔔 Esperando autorización del técnico...'}</p>
             </div>
           ) : (
             <div className="mensajes-container">
               {mensajes.map((msg) => (
-                <div key={msg.id} className="mensaje">
+                <div key={msg.id_mensaje} className="mensaje">
                   <div className="mensaje-header">
                     <strong>{msg.usuario_nombre || 'Usuario'}</strong>
                     <span className="mensaje-fecha">
-                      {new Date(msg.fecha_envio).toLocaleString('es-MX')}
+                      {new Date(msg.creado_en).toLocaleString('es-MX')}
                     </span>
                   </div>
-                  <div className="mensaje-texto">{msg.mensaje}</div>
+                  <div className="mensaje-texto">{msg.contenido}</div>
                 </div>
               ))}
             </div>
           )}
 
-          {!modoEscribir && mensajes.length === 0 && (
+          {!modoEscribir && (
             <div className="esperando-autorizacion">
-              <span>🔔 Esperando autorización del técnico</span>
+              <span>🔔 Esperando autorización del técnico para poder escribir</span>
             </div>
           )}
         </div>

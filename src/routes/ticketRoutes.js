@@ -13,5 +13,6 @@ router.delete('/tickets/:id', ticketController.deleteTicket);
 // Rutas de mensajes
 router.get('/tickets/:id/mensajes', ticketController.getMensajesTicket);
 router.post('/tickets/:id/mensajes', ticketController.enviarMensaje);
+router.put('/tickets/:id/autorizar-escritura', ticketController.autorizarEscritura);
 
 module.exports = router;

@@ -2,9 +2,12 @@ import axios from 'axios';
 
 const API_URL = '/api';
 
-// Obtener todos los tickets (con filtro opcional por estado)
-export const getTickets = async (estado = null) => {
-  const params = estado ? { estado } : {};
+// Obtener todos los tickets del usuario (con filtro opcional por estado)
+export const getTickets = async (usuario_id, estado = null) => {
+  const params = { usuario_id };
+  if (estado && estado !== 'todos') {
+    params.estado = estado;
+  }
   const response = await axios.get(`${API_URL}/tickets`, { params });
   return response.data;
 };
@@ -40,11 +43,8 @@ export const getMensajesTicket = async (ticketId) => {
 };
 
 // Enviar mensaje a un ticket
-export const enviarMensaje = async (ticketId, mensaje, usuarioId = null) => {
-  const response = await axios.post(`${API_URL}/tickets/${ticketId}/mensajes`, {
-    mensaje,
-    usuario_id: usuarioId
-  });
+export const enviarMensaje = async (ticketId, datos) => {
+  const response = await axios.post(`${API_URL}/tickets/${ticketId}/mensajes`, datos);
   return response.data;
 };
 
