@@ -1,95 +1,149 @@
 import { useEffect, useRef, useState } from 'react';
-import { Html5QrcodeScanner } from 'html5-qrcode';
+import Quagga from 'quagga';
 import './EscanerCodigoBarras.css';
 
-export default function EscanerCodigoBarras({ onDetectado, onCerrar }) {
+const EscanerCodigoBarras = ({ abierto, onCerrar, onDetectado }) => {
   const scannerRef = useRef(null);
-  const [escaneando, setEscaneando] = useState(false);
+  const [linternaEncendida, setLinternaEncendida] = useState(false);
+  const videoTrackRef = useRef(null);
 
   useEffect(() => {
-    const scanner = new Html5QrcodeScanner('scanner-container', {
-      qrbox: {
-        width: 250,
-        height: 150,
-      },
-      fps: 10,
-      formatsToSupport: [
-        0,  // CODE_128
-        1,  // CODE_39
-        2,  // CODE_93
-        3,  // CODABAR
-        4,  // EAN_13
-        5,  // EAN_8
-        6,  // ITF
-        7,  // UPC_A
-        8,  // UPC_E
-        13, // QR_CODE
-      ],
-      aspectRatio: 1.777778,
-      showTorchButtonIfSupported: true,
-      useBarCodeDetectorIfSupported: true,
-    });
+    if (!abierto) return;
 
-    scannerRef.current = scanner;
+    const iniciarScanner = () => {
+      Quagga.init({
+        inputStream: {
+          name: 'Live',
+          type: 'LiveStream',
+          target: scannerRef.current,
+          constraints: {
+            facingMode: 'environment', // Cámara trasera
+            aspectRatio: { min: 1, max: 2 }
+          }
+        },
+        decoder: {
+          readers: [
+            'code_128_reader',
+            'ean_reader',
+            'ean_8_reader',
+            'code_39_reader',
+            'code_39_vin_reader',
+            'codabar_reader',
+            'upc_reader',
+            'upc_e_reader'
+          ],
+          debug: {
+            drawBoundingBox: true,
+            showFrequency: false,
+            drawScanline: true,
+            showPattern: false
+          }
+        },
+        locator: {
+          patchSize: 'medium',
+          halfSample: true
+        },
+        numOfWorkers: 2,
+        frequency: 10,
+        locate: true
+      }, (err) => {
+        if (err) {
+          console.error('❌ Error al iniciar Quagga:', err);
+          alert('No se pudo acceder a la cámara: ' + err.message);
+          return;
+        }
+        console.log('✅ Quagga iniciado correctamente');
+        Quagga.start();
 
-    const onScanSuccess = (decodedText) => {
-      console.log('✅ Código detectado:', decodedText);
-      scanner.clear();
-      setEscaneando(false);
-      onDetectado(decodedText);
+        // Guardar referencia del video track para controlar linterna
+        const videoElement = scannerRef.current.querySelector('video');
+        if (videoElement && videoElement.srcObject) {
+          const tracks = videoElement.srcObject.getVideoTracks();
+          if (tracks.length > 0) {
+            videoTrackRef.current = tracks[0];
+          }
+        }
+      });
+
+      Quagga.onDetected((result) => {
+        const code = result.codeResult.code;
+        console.log('✅ Código detectado:', code);
+        console.log('📊 Formato:', result.codeResult.format);
+        
+        Quagga.stop();
+        onDetectado(code);
+        onCerrar();
+      });
     };
 
-    const onScanError = (errorMessage) => {
-      // No mostrar errores continuos de escaneo
-      if (!errorMessage.includes('No code found')) {
-        console.warn('⚠️ Error de escaneo:', errorMessage);
-      }
-    };
-
-    scanner.render(onScanSuccess, onScanError);
-    setEscaneando(true);
+    iniciarScanner();
 
     return () => {
-      if (scannerRef.current) {
-        try {
-          scanner.clear();
-        } catch (err) {
-          console.warn('Error al limpiar escáner:', err);
-        }
-      }
+      Quagga.stop();
+      videoTrackRef.current = null;
     };
-  }, [onDetectado]);
+  }, [abierto, onDetectado, onCerrar]);
+
+  const toggleLinterna = async () => {
+    if (!videoTrackRef.current) {
+      alert('No se puede controlar la linterna en este momento');
+      return;
+    }
+
+    try {
+      const capabilities = videoTrackRef.current.getCapabilities();
+      
+      if (capabilities.torch) {
+        await videoTrackRef.current.applyConstraints({
+          advanced: [{ torch: !linternaEncendida }]
+        });
+        setLinternaEncendida(!linternaEncendida);
+        console.log('🔦 Linterna:', !linternaEncendida ? 'encendida' : 'apagada');
+      } else {
+        alert('Tu dispositivo no soporta control de linterna');
+      }
+    } catch (err) {
+      console.error('Error al controlar linterna:', err);
+      alert('No se pudo controlar la linterna');
+    }
+  };
+
+  if (!abierto) return null;
 
   return (
-    <div className="modal-overlay" onClick={onCerrar}>
-      <div className="modal-container scanner-modal" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-header">
-          <h2 className="modal-title">📷 Escanear Código de Barras</h2>
-          <button className="modal-close" onClick={onCerrar}>✕</button>
+    <div className="escaner-modal-overlay">
+      <div className="escaner-modal">
+        <div className="escaner-header">
+          <h3>📷 Escanear Código de Barras</h3>
+          <button className="btn-cerrar" onClick={onCerrar}>✕</button>
         </div>
 
-        <div className="modal-body">
-          <div className="scanner-instructions">
-            <p>📌 Coloca el código de barras dentro del cuadro</p>
+        <div className="escaner-content">
+          <div className="escaner-instrucciones">
+            <p>📍 Coloca el código dentro del cuadro</p>
             <p>💡 Asegúrate de tener buena iluminación</p>
           </div>
 
-          <div id="scanner-container" style={{ width: '100%' }}></div>
+          <div ref={scannerRef} className="scanner-container"></div>
 
-          {escaneando && (
-            <div className="scanner-status">
-              <div className="spinner"></div>
-              <p>Esperando código de barras...</p>
-            </div>
-          )}
+          <div className="escaner-controles">
+            <button 
+              className={`btn-linterna ${linternaEncendida ? 'activa' : ''}`}
+              onClick={toggleLinterna}
+            >
+              {linternaEncendida ? '🔦 Apagar Linterna' : '🔦 Encender Linterna'}
+            </button>
+          </div>
         </div>
 
-        <div className="modal-footer">
-          <button className="btn-secundario" onClick={onCerrar}>
+        <div className="escaner-footer">
+          <button className="btn-cancelar" onClick={onCerrar}>
             Cancelar
           </button>
         </div>
       </div>
     </div>
   );
-}
+};
+
+export default EscanerCodigoBarras;

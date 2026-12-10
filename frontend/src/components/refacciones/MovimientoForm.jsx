@@ -25,7 +25,7 @@ export default function MovimientoForm({ onClose, onSuccess, piezaId = null }) {
     const cargarPiezas = async () => {
       try {
         const { data } = await getInventario({});
-        setPiezas(data.data || []);
+        setPiezas(data || []);
       } catch (err) {
         console.error('Error al cargar piezas:', err);
       }

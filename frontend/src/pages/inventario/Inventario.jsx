@@ -81,17 +81,43 @@ export default function Inventario() {
     console.log('🔍 Código escaneado:', codigo);
     setEscanerAbierto(false);
     
-    // Buscar pieza por código de barras
-    const piezaEncontrada = piezas.find(p => p.codigo_barras === codigo);
-    
-    if (piezaEncontrada) {
-      // Si existe, mostrar detalle o editar
-      alert(`✅ Pieza encontrada: ${piezaEncontrada.nombre_pieza}\n\nStock: ${piezaEncontrada.cantidad_disponible}\nUbicación: ${formatUbicacion(piezaEncontrada)}`);
-      abrirEditar(piezaEncontrada);
-    } else {
-      // Si no existe, abrir formulario con código prellenado
-      alert(`ℹ️ Código de barras no encontrado en inventario.\n\nSe abrirá el formulario para registrar nueva pieza.`);
+    // Buscar directamente en la API en lugar de en el estado
+    try {
+      const { getInventario } = await import('../../api/inventario');
+      const response = await getInventario({ busqueda: codigo });
+      const todasLasPiezas = response.data || [];
+      
+      console.log('📦 Piezas encontradas en la BD:', todasLasPiezas.length);
+      
+      // Buscar pieza por código de barras exacto
+      const piezaEncontrada = todasLasPiezas.find(p => p.codigo_barras === codigo);
+      
+      if (piezaEncontrada) {
+        // Si existe, abrir modal de edición directamente
+        console.log('✅ Pieza encontrada:', piezaEncontrada.nombre_pieza);
+        console.log('🔧 Abriendo modal de edición con datos:', piezaEncontrada);
+        setEditando(piezaEncontrada);
+        setCodigoEscaneado(null);
+        setModalAbierto(true);
+        console.log('📝 Modal abierto (edición)');
+      } else {
+        // Si no existe, abrir formulario nuevo
+        console.log('ℹ️ Código no encontrado, abriendo formulario nuevo');
+        setCodigoEscaneado(codigo);
+        console.log('🔢 Código guardado:', codigo);
+        setEditando(null);
+        console.log('🔧 Editando establecido a null');
+        setModalAbierto(true);
+        console.log('📝 Modal abierto (nuevo): true');
+      }
+      
+      // Recargar la lista de piezas para actualizar la tabla
+      await cargar();
+    } catch (error) {
+      console.error('❌ Error al buscar código:', error);
+      // Si hay error, abrir formulario nuevo
       setCodigoEscaneado(codigo);
+      setEditando(null);
       setModalAbierto(true);
     }
   };
@@ -103,7 +129,8 @@ export default function Inventario() {
       if (editando) await updatePieza(editando.id, datos);
       else await createPieza(datos);
       cerrarModal();
-      cargar();
+      await cargar();
+      console.log('✅ Tabla actualizada después de guardar');
     } catch (err) { 
       alert('Error al guardar: ' + (err.response?.data?.error || err.message)); 
     }
@@ -263,12 +290,11 @@ export default function Inventario() {
         />
       )}
 
-      {escanerAbierto && (
-        <EscanerCodigoBarras
-          onDetectado={handleCodigoDetectado}
-          onCerrar={cerrarModal}
-        />
-      )}
+      <EscanerCodigoBarras
+        abierto={escanerAbierto}
+        onDetectado={handleCodigoDetectado}
+        onCerrar={cerrarModal}
+      />
     </div>
   );
 }
@@ -277,7 +303,7 @@ export default function Inventario() {
 function FormPiezaModal({ inicial, onGuardar, onCerrar, codigoEscaneado }) {
   const [form, setForm] = useState({
     numero_parte: '',
-    codigo_barras: codigoEscaneado || '',
+    codigo_barras: '',
     nombre_pieza: '',
     descripcion: '',
     categoria: '',
@@ -290,19 +316,23 @@ function FormPiezaModal({ inicial, onGuardar, onCerrar, codigoEscaneado }) {
     costo_unitario: '',
     precio_unitario: '',
     margen_ganancia: null,
-    proveedor_id: null,
     ...(inicial ?? {}),
+    // codigoEscaneado tiene prioridad sobre inicial.codigo_barras
+    ...(codigoEscaneado ? { codigo_barras: codigoEscaneado } : {}),
   });
 
-  const [proveedores, setProveedores] = useState([]);
-
+  // Actualizar código de barras cuando se escanea uno nuevo
   useEffect(() => {
-    import('../../api/inventario').then(({ getProveedores }) => {
-      getProveedores()
-        .then(({ data }) => setProveedores(data || []))
-        .catch(() => {});
-    });
-  }, []);
+    console.log('🔄 useEffect codigoEscaneado:', codigoEscaneado, 'inicial:', inicial);
+    if (codigoEscaneado && !inicial) {
+      console.log('✏️ Actualizando código de barras en formulario:', codigoEscaneado);
+      setForm(prev => {
+        const nuevoForm = { ...prev, codigo_barras: codigoEscaneado };
+        console.log('📋 Formulario actualizado:', nuevoForm);
+        return nuevoForm;
+      });
+    }
+  }, [codigoEscaneado, inicial]);
 
   const set = (k, v) => setForm(p => ({ ...p, [k]: v }));
 
@@ -311,6 +341,8 @@ function FormPiezaModal({ inicial, onGuardar, onCerrar, codigoEscaneado }) {
     if (!form.numero_parte || !form.nombre_pieza) {
       return alert('Número de parte y nombre son obligatorios.');
     }
+    
+    console.log('📝 Form completo antes de procesar:', form);
     
     // Limpiar valores vacíos y convertir a null/number
     const datos = {
@@ -328,8 +360,10 @@ function FormPiezaModal({ inicial, onGuardar, onCerrar, codigoEscaneado }) {
       costo_unitario: form.costo_unitario ? parseFloat(form.costo_unitario) : null,
       precio_unitario: form.precio_unitario ? parseFloat(form.precio_unitario) : null,
       margen_ganancia: null,
-      proveedor_id: form.proveedor_id || null,
     };
+    
+    console.log('📤 Datos a enviar al backend:', datos);
+    console.log('🔢 cantidad_disponible procesada:', datos.cantidad_disponible, 'tipo:', typeof datos.cantidad_disponible);
     
     onGuardar(datos);
   };
@@ -368,7 +402,7 @@ function FormPiezaModal({ inicial, onGuardar, onCerrar, codigoEscaneado }) {
               Descripción
               <textarea 
                 rows={2} 
-                value={form.descripcion} 
+                value={form.descripcion || ''} 
                 onChange={e => set('descripcion', e.target.value)}
                 placeholder="Detalles adicionales..."
               />
@@ -460,15 +494,6 @@ function FormPiezaModal({ inicial, onGuardar, onCerrar, codigoEscaneado }) {
                 onChange={e => set('precio_unitario', e.target.value)}
                 placeholder="0.00"
               />
-            </label>
-            <label>
-              Proveedor
-              <select value={form.proveedor_id || ''} onChange={e => set('proveedor_id', e.target.value || null)}>
-                <option value="">Sin proveedor</option>
-                {proveedores.map(p => (
-                  <option key={p.id} value={p.id}>{p.nombre}</option>
-                ))}
-              </select>
             </label>
           </div>
           <div className="modal-footer">

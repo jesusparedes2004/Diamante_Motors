@@ -200,6 +200,7 @@ const actualizarPieza = async (req, res) => {
       ubicacion_pasillo,
       ubicacion_estante,
       ubicacion_nivel,
+      cantidad_disponible,
       cantidad_minima,
       costo_unitario,
       precio_unitario,
@@ -207,6 +208,9 @@ const actualizarPieza = async (req, res) => {
       mip,
       proveedor_id
     } = req.body;
+    
+    console.log('🔧 Actualizando pieza ID:', id);
+    console.log('📦 cantidad_disponible recibida:', cantidad_disponible, 'tipo:', typeof cantidad_disponible);
     
     const result = await pool.query(`
       UPDATE inventario SET
@@ -218,21 +222,24 @@ const actualizarPieza = async (req, res) => {
         ubicacion_pasillo = COALESCE($6, ubicacion_pasillo),
         ubicacion_estante = COALESCE($7, ubicacion_estante),
         ubicacion_nivel = COALESCE($8, ubicacion_nivel),
-        cantidad_minima = COALESCE($9, cantidad_minima),
-        costo_unitario = COALESCE($10, costo_unitario),
-        precio_unitario = COALESCE($11, precio_unitario),
-        margen_ganancia = COALESCE($12, margen_ganancia),
-        mip = COALESCE($13, mip),
-        proveedor_id = COALESCE($14, proveedor_id),
+        cantidad_disponible = COALESCE($9, cantidad_disponible),
+        cantidad_minima = COALESCE($10, cantidad_minima),
+        costo_unitario = COALESCE($11, costo_unitario),
+        precio_unitario = COALESCE($12, precio_unitario),
+        margen_ganancia = COALESCE($13, margen_ganancia),
+        mip = COALESCE($14, mip),
+        proveedor_id = COALESCE($15, proveedor_id),
         actualizado_en = NOW()
-      WHERE id = $15
+      WHERE id = $16
       RETURNING *
     `, [
       numero_parte, codigo_barras, nombre_pieza, descripcion, categoria,
       ubicacion_pasillo, ubicacion_estante, ubicacion_nivel,
-      cantidad_minima, costo_unitario, precio_unitario, margen_ganancia,
+      cantidad_disponible, cantidad_minima, costo_unitario, precio_unitario, margen_ganancia,
       mip, proveedor_id, id
     ]);
+    
+    console.log('✅ Pieza actualizada, nueva cantidad:', result.rows[0].cantidad_disponible);
     
     if (result.rows.length === 0) {
       return res.status(404).json({ error: 'Pieza no encontrada' });
