@@ -6,6 +6,7 @@ import Ordenes   from './pages/ordenes/Ordenes';
 import Tecnicos  from './pages/tecnicos/Tecnicos';
 import PerfilTecnico from './components/tecnicos/PerfilTecnico';
 import Reportes  from './pages/reportes/Reportes';
+import CentroAyuda from './pages/centro-ayuda/CentroAyuda';
 import './index.css';
 
 export default function App() {
@@ -19,6 +20,7 @@ export default function App() {
           <Route path="/tecnicos"   element={<Tecnicos />}   />
           <Route path="/tecnicos/:id" element={<PerfilTecnico />} />
           <Route path="/reportes"   element={<Reportes />}   />
+          <Route path="/centro-ayuda" element={<CentroAyuda />} />
         </Routes>
       </Layout>
     </BrowserRouter>

@@ -46,11 +46,16 @@ export default function Sidebar({ open, onClose }) {
           ))}
         </nav>
 
-        {/* Footer */}
-        <div className="sidebar-footer">
+        {/* Footer - Centro de Ayuda */}
+        <NavLink 
+          to="/centro-ayuda" 
+          className="sidebar-footer sidebar-footer-link"
+          onClick={onClose}
+        >
           <p className="footer-title">¿Necesitas ayuda?</p>
-          <p className="footer-sub">Soporte técnico disponible</p>
-        </div>
+          <p className="footer-sub">Reporta problemas y obtén soporte técnico</p>
+          <button className="btn-centro-ayuda">Centro de Ayuda →</button>
+        </NavLink>
       </aside>
     </>
   );

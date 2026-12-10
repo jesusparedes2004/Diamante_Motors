@@ -19,6 +19,7 @@ const proveedorRoutes = require('./routes/proveedor');
 const refaccionesRoutes = require('./routes/refacciones');
 const tecnicoRoutes = require('./routes/tecnico');
 const reportesRoutes = require('./routes/reportes');
+const ticketRoutes = require('./routes/ticketRoutes');
 
 // Middlewares globales
 const corsOptions = {
@@ -44,6 +45,7 @@ app.use('/api/proveedor', proveedorRoutes);
 app.use('/api/refacciones', refaccionesRoutes);
 app.use('/api/tecnicos', tecnicoRoutes);
 app.use('/api/reportes', reportesRoutes);
+app.use('/api', ticketRoutes);
 
 // Ruta de prueba
 app.get('/', (req, res) => {

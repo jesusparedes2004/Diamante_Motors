@@ -3,6 +3,7 @@ import { getInventario, getCategorias, createPieza, updatePieza, deletePieza } f
 import KpiCard from '../../components/layout/KpiCard';
 import MovimientoForm from '../../components/refacciones/MovimientoForm';
 import HistorialMovimientos from '../../components/inventario/HistorialMovimientos';
+import EscanerCodigoBarras from '../../components/inventario/EscanerCodigoBarras';
 import '../Dashboard.css';
 import './Inventario.css';
 
@@ -18,6 +19,8 @@ export default function Inventario() {
   const [modalHistorialAbierto, setModalHistorialAbierto] = useState(false);
   const [piezaSeleccionada, setPiezaSeleccionada] = useState(null);
   const [editando, setEditando] = useState(null);
+  const [escanerAbierto, setEscanerAbierto] = useState(false);
+  const [codigoEscaneado, setCodigoEscaneado] = useState(null);
 
   const cargar = useCallback(async () => {
     try {
@@ -59,16 +62,38 @@ export default function Inventario() {
   const bajas = piezas.filter(p => p.cantidad_disponible > 0 && p.cantidad_disponible <= p.cantidad_minima).length;
   const ok = piezas.filter(p => p.cantidad_disponible > p.cantidad_minima).length;
 
-  const abrirNueva = () => { setEditando(null); setModalAbierto(true); };
+  const abrirNueva = () => { setEditando(null); setCodigoEscaneado(null); setModalAbierto(true); };
   const abrirMovimiento = () => { setModalMovimientoAbierto(true); };
-  const abrirEditar = (p) => { setEditando(p); setModalAbierto(true); };
+  const abrirEditar = (p) => { setEditando(p); setCodigoEscaneado(null); setModalAbierto(true); };
   const abrirHistorial = (p) => { setPiezaSeleccionada(p); setModalHistorialAbierto(true); };
+  const abrirEscaner = () => { setEscanerAbierto(true); };
   const cerrarModal = () => { 
     setModalAbierto(false); 
     setModalMovimientoAbierto(false); 
     setModalHistorialAbierto(false);
+    setEscanerAbierto(false);
     setEditando(null); 
     setPiezaSeleccionada(null);
+    setCodigoEscaneado(null);
+  };
+
+  const handleCodigoDetectado = async (codigo) => {
+    console.log('🔍 Código escaneado:', codigo);
+    setEscanerAbierto(false);
+    
+    // Buscar pieza por código de barras
+    const piezaEncontrada = piezas.find(p => p.codigo_barras === codigo);
+    
+    if (piezaEncontrada) {
+      // Si existe, mostrar detalle o editar
+      alert(`✅ Pieza encontrada: ${piezaEncontrada.nombre_pieza}\n\nStock: ${piezaEncontrada.cantidad_disponible}\nUbicación: ${formatUbicacion(piezaEncontrada)}`);
+      abrirEditar(piezaEncontrada);
+    } else {
+      // Si no existe, abrir formulario con código prellenado
+      alert(`ℹ️ Código de barras no encontrado en inventario.\n\nSe abrirá el formulario para registrar nueva pieza.`);
+      setCodigoEscaneado(codigo);
+      setModalAbierto(true);
+    }
   };
 
 
@@ -116,6 +141,13 @@ export default function Inventario() {
           <p className="page-sub">Catálogo de refacciones · Almacén Diamante Motors</p>
         </div>
         <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+          <button 
+            className="btn-primary" 
+            style={{ background: '#10b981' }}
+            onClick={abrirEscaner}
+          >
+            📷 Escanear Código
+          </button>
           <button 
             className="btn-primary" 
             style={{ background: '#3182ce' }}
@@ -210,6 +242,7 @@ export default function Inventario() {
       {modalAbierto && (
         <FormPiezaModal
           inicial={editando}
+          codigoEscaneado={codigoEscaneado}
           onGuardar={handleGuardar}
           onCerrar={cerrarModal}
         />
@@ -230,16 +263,21 @@ export default function Inventario() {
         />
       )}
 
-
+      {escanerAbierto && (
+        <EscanerCodigoBarras
+          onDetectado={handleCodigoDetectado}
+          onCerrar={cerrarModal}
+        />
+      )}
     </div>
   );
 }
 
 /* ── Modal inline ─────────────────────────────── */
-function FormPiezaModal({ inicial, onGuardar, onCerrar }) {
+function FormPiezaModal({ inicial, onGuardar, onCerrar, codigoEscaneado }) {
   const [form, setForm] = useState({
     numero_parte: '',
-    codigo_barras: '',
+    codigo_barras: codigoEscaneado || '',
     nombre_pieza: '',
     descripcion: '',
     categoria: '',
@@ -257,7 +295,6 @@ function FormPiezaModal({ inicial, onGuardar, onCerrar }) {
   });
 
   const [proveedores, setProveedores] = useState([]);
-  const [escanerAbiertoModal, setEscanerAbiertoModal] = useState(false);
 
   useEffect(() => {
     import('../../api/inventario').then(({ getProveedores }) => {

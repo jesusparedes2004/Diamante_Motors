@@ -159,3 +159,36 @@
     width: 280px;
   }
 }
+
+/* Estilos adicionales para botón Centro de Ayuda */
+.sidebar-footer {
+  text-decoration: none !important;
+  display: block;
+  transition: background 0.2s;
+}
+
+.sidebar-footer-link:hover {
+  background: rgba(0,0,0,0.3);
+}
+
+.footer-sub {
+  margin-bottom: 12px !important;
+}
+
+.btn-centro-ayuda {
+  width: 100%;
+  padding: 8px 16px;
+  background: var(--rojo);
+  color: white;
+  border: none;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-centro-ayuda:hover {
+  background: #b91c1c;
+  transform: translateY(-1px);
+}
