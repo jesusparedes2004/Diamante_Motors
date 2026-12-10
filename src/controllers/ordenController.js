@@ -20,9 +20,7 @@ const getOrdenes = async (req, res) => {
         i.numero_seguimiento,
         i.id_vehiculo,
         i.id_asesor,
-        i.tecnico_asignado,
-        i.fecha_asignacion,
-        i.tiempo_estimado_horas,
+        i.tecnico as tecnico_asignado,
         c.nombre as cliente_nombre,
         c.telefono as cliente_telefono,
         v.marca,
@@ -50,20 +48,25 @@ const getOrdenes = async (req, res) => {
         'entregado': 'entregado'
       };
 
-      // Si tiene técnico asignado, obtener su nombre de la BD local
-      let tecnicoNombre = null;
-      if (o.tecnico_asignado) {
+      // Si tiene técnico asignado, usar el nombre que ya está en Neon
+      // (La columna 'tecnico' en Neon almacena el nombre completo, no el ID)
+      let tecnicoNombre = o.tecnico_asignado || null;
+      let tecnicoId = null;
+
+      // Intentar obtener el ID del técnico desde la BD local si coincide el nombre
+      if (tecnicoNombre) {
         try {
           const tecnicoResult = await pool.query(
-            'SELECT nombre, apellido_paterno, apellido_materno FROM tecnico WHERE id = $1',
-            [o.tecnico_asignado]
+            `SELECT id FROM tecnico 
+             WHERE LOWER(CONCAT(nombre, ' ', apellido_paterno, ' ', COALESCE(apellido_materno, ''))) 
+             LIKE LOWER($1)`,
+            [`%${tecnicoNombre.trim()}%`]
           );
           if (tecnicoResult.rows.length > 0) {
-            const t = tecnicoResult.rows[0];
-            tecnicoNombre = `${t.nombre} ${t.apellido_paterno} ${t.apellido_materno || ''}`.trim();
+            tecnicoId = tecnicoResult.rows[0].id;
           }
         } catch (err) {
-          console.error(`Error obteniendo técnico ${o.tecnico_asignado}:`, err.message);
+          console.error(`Error buscando técnico "${tecnicoNombre}":`, err.message);
         }
       }
 
@@ -212,29 +215,28 @@ const asignarTecnico = async (req, res) => {
     }
 
     // Actualizar en Neon tabla ingreso
+    // La columna 'tecnico' en Neon almacena el NOMBRE COMPLETO del técnico, no el ID
+    const tecnicoData = tecnicoExiste.rows[0];
+    const tecnicoNombreCompleto = `${tecnicoData.nombre} ${tecnicoData.apellido_paterno} ${tecnicoData.apellido_materno || ''}`.trim();
+
     const result = await neonPool.query(`
       UPDATE ingreso 
       SET 
-        tecnico_asignado = $1, 
-        fecha_asignacion = NOW(),
-        tiempo_estimado_horas = $2,
+        tecnico = $1,
         estado_taller = 'en_diagnostico'
-      WHERE id_ingreso = $3 
+      WHERE id_ingreso = $2 
       RETURNING *
-    `, [tecnico_id, tiempo_estimado_horas || null, idReal]);
+    `, [tecnicoNombreCompleto, idReal]);
 
     if (result.rows.length === 0) {
       return res.status(404).json({ error: 'Orden no encontrada en Neon' });
     }
 
     // Retornar con nombre del técnico
-    const t = tecnicoExiste.rows[0];
-    const tecnicoNombre = `${t.nombre} ${t.apellido_paterno} ${t.apellido_materno || ''}`.trim();
-
     res.json({
       ...result.rows[0],
       id: `R-${result.rows[0].id_ingreso}`,
-      tecnico_nombre: tecnicoNombre,
+      tecnico_nombre: tecnicoNombreCompleto,
       estado: 'diagnostico'
     });
   } catch (error) {
@@ -270,11 +272,12 @@ const getTecnicos = async (req, res) => {
         if (neonPool) {
           try {
             // Órdenes activas en Neon (tabla ingreso)
+            // Solo contar órdenes donde el técnico está trabajando activamente
             const activas = await neonPool.query(`
               SELECT COUNT(*) as total
               FROM ingreso
-              WHERE tecnico_asignado = $1 
-                AND estado_taller NOT IN ('listo_entrega', 'entregado', 'pausado')
+              WHERE tecnico = $1 
+                AND estado_taller IN ('en_diagnostico', 'en_reparacion')
             `, [tecnico.id]);
             ordenesActivas = parseInt(activas.rows[0].total) || 0;
 
@@ -282,7 +285,7 @@ const getTecnicos = async (req, res) => {
             const completadas = await neonPool.query(`
               SELECT COUNT(*) as total
               FROM ingreso
-              WHERE tecnico_asignado = $1 
+              WHERE tecnico = $1 
                 AND estado_taller IN ('listo_entrega', 'entregado')
             `, [tecnico.id]);
             ordenesCompletadas = parseInt(completadas.rows[0].total) || 0;

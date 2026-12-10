@@ -8,6 +8,7 @@ const pool = new Pool({
   database: process.env.DB_NAME     || 'Diamante Motors',
   user:     process.env.DB_USER     || 'postgres',
   password: process.env.DB_PASSWORD || '',
+  client_encoding: 'UTF8'
 });
 
 pool.on('connect', () => {

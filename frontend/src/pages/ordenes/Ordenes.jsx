@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+﻿import { useState, useEffect, useCallback, useRef } from 'react';
 import { getOrdenes, cambiarEstado, asignarTecnico, getTecnicos, createOrden, buscarClientes, getVehiculosCliente, eliminarOrden, getFotosPorOrden } from '../../api/ordenes';
 import { BASE_URL } from '../../config/api.config';
 import CamaraFotos from '../../components/CamaraFotos';
@@ -296,7 +296,22 @@ function ModalDetallesOrden({ orden, onCerrar, onCambiarEstado }) {
   useEffect(() => {
     const cargarFotos = async () => {
       try {
-        const data = await getFotosPorOrden(orden.id, 'ingreso');
+        console.log('=== DEBUG CARGA FOTOS ===');
+        console.log('Objeto orden:', orden);
+        console.log('orden.id:', orden?.id);
+        console.log('orden.id_orden:', orden?.id_orden);
+        console.log('orden.id_real:', orden?.id_real);
+        
+        const idOrden = orden.id_orden || orden.id;
+        console.log('ID final a usar:', idOrden);
+        
+        if (!idOrden) {
+          console.error('⚠️ ID de orden es undefined');
+          setCargandoFotos(false);
+          return;
+        }
+        
+        const data = await getFotosPorOrden(idOrden, 'ingreso');
         setFotos(data);
       } catch (err) {
         console.error('Error cargando fotos:', err);
@@ -305,7 +320,7 @@ function ModalDetallesOrden({ orden, onCerrar, onCambiarEstado }) {
       }
     };
     cargarFotos();
-  }, [orden.id]);
+  }, [orden.id_orden, orden.id]);
 
   const formatFecha = (f) => f ? new Date(f).toLocaleDateString('es-MX', { 
     day: '2-digit', month: 'long', year: 'numeric' 
@@ -322,7 +337,7 @@ function ModalDetallesOrden({ orden, onCerrar, onCambiarEstado }) {
         {/* Header */}
         <div className="modal-detalles__header">
           <div className="modal-detalles__titulo">
-            <h2>📋 Orden #{orden.id}</h2>
+            <h2>📋 Orden #{orden.id || orden.id_orden}</h2>
             <span className={`modal-detalles__estado modal-detalles__estado--${orden.estado}`}>
               {ESTADOS_MAP[orden.estado] || orden.estado}
             </span>
@@ -454,9 +469,7 @@ function ModalDetallesOrden({ orden, onCerrar, onCambiarEstado }) {
             ) : fotos.length > 0 ? (
               <div className="modal-detalles__fotos">
                 {fotos.map((foto, idx) => {
-                  const url = foto.es_neon || foto.ruta_archivo?.startsWith('data:') 
-                    ? foto.ruta_archivo 
-                    : `${serverBase}/${foto.ruta_archivo}`;
+                  const url = foto.data_url || (foto.ruta_archivo?.startsWith('data:') ? foto.ruta_archivo : `${serverBase}/${foto.ruta_archivo}`);
                   
                   const esVideo = foto.nombre_archivo?.match(/\.(mp4|webm|mov)$/i) || foto.ruta_archivo?.includes('video');
 
@@ -551,7 +564,7 @@ function ModalDetallesOrden({ orden, onCerrar, onCambiarEstado }) {
           <div className="lightbox" onClick={() => setFotoAmpliada(null)}>
             <button className="lightbox__cerrar" onClick={() => setFotoAmpliada(null)}>✕</button>
             <img 
-              src={fotoAmpliada.es_neon || fotoAmpliada.ruta_archivo?.startsWith('data:') ? fotoAmpliada.ruta_archivo : `${serverBase}/${fotoAmpliada.ruta_archivo}`}
+              src={fotoAmpliada.data_url || (fotoAmpliada.ruta_archivo?.startsWith('data:') ? fotoAmpliada.ruta_archivo : `${serverBase}/${fotoAmpliada.ruta_archivo}`)}
               alt="Foto ampliada"
               className="lightbox__imagen"
               onClick={(e) => e.stopPropagation()}
@@ -968,6 +981,40 @@ export default function Ordenes() {
     };
   }, [cargarDatos]);
 
+  // Sincronización automática DESACTIVADA - el estado solo cambia con acciones del usuario
+  // useEffect(() => {
+  //   if (modalDetalles && ordenes.length > 0) {
+  //     // Buscar la orden actualizada usando TODAS las posibles claves de ID
+  //     const ordenActualizada = ordenes.find(o => 
+  //       o.id_orden === modalDetalles.id_orden ||
+  //       o.id === modalDetalles.id ||
+  //       o.numero_seguimiento === modalDetalles.numero_seguimiento ||
+  //       (o.id_real && o.id_real === modalDetalles.id_real)
+  //     );
+  //     
+  //     if (ordenActualizada) {
+  //       // Solo actualizar si hay cambios importantes (estado, técnico, etc.)
+  //       // NO reemplazar todo el objeto para no perder las fotos cargadas
+  //       if (ordenActualizada.estado !== modalDetalles.estado || 
+  //           ordenActualizada.tecnico_id !== modalDetalles.tecnico_id ||
+  //           ordenActualizada.tecnico_nombre !== modalDetalles.tecnico_nombre) {
+  //         console.log('🔄 Sincronizando modal:', {
+  //           id: modalDetalles.id_orden || modalDetalles.id,
+  //           estadoAnterior: modalDetalles.estado,
+  //           estadoNuevo: ordenActualizada.estado
+  //         });
+  //         setModalDetalles(prev => ({
+  //           ...prev,
+  //           estado: ordenActualizada.estado,
+  //           tecnico_id: ordenActualizada.tecnico_id,
+  //           tecnico_nombre: ordenActualizada.tecnico_nombre,
+  //           prioridad: ordenActualizada.prioridad
+  //         }));
+  //       }
+  //     }
+  //   }
+  // }, [ordenes]);
+
   const handleCambiarEstado = async (ordenId, nuevoEstado) => {
     try {
       await cambiarEstado(ordenId, nuevoEstado);
@@ -1112,3 +1159,5 @@ export default function Ordenes() {
     </div>
   );
 }
+
+

@@ -85,36 +85,68 @@ const getFotosPorOrden = async (req, res) => {
   const { tipo } = req.query; // opcional: filtrar por tipo
 
   try {
+    console.log('🔍 [FOTOS] GET fotos/videos para orden:', ordenId);
+    console.log('🔍 [FOTOS] Tipo solicitado:', tipo);
+    
     // Si es una orden remota de Neon (prefijos R- o N-)
     if (String(ordenId).startsWith('R-') || String(ordenId).startsWith('N-')) {
-      if (!neonPool) return res.json([]);
+      console.log('📡 [FOTOS] Es orden de Neon, buscando en Neon...');
+      
+      if (!neonPool) {
+        console.error('❌ [FOTOS] neonPool no está disponible');
+        return res.json([]);
+      }
       
       const idIngreso = ordenId.replace(/^[RN]-/, '');
+      console.log('🔍 [FOTOS] ID de ingreso extraído:', idIngreso);
       
       // Obtener fotos desde Neon
+      console.log('📸 [FOTOS] Consultando tabla foto_ingreso...');
       const fotosResult = await neonPool.query(
         'SELECT id_foto, id_ingreso, imagen, descripcion, creado_en FROM foto_ingreso WHERE id_ingreso = $1 ORDER BY creado_en ASC',
         [idIngreso]
       );
+      console.log(`✅ [FOTOS] Encontradas ${fotosResult.rows.length} fotos`);
       
       // Obtener videos desde Neon
+      console.log('🎥 [FOTOS] Consultando tabla video_ingreso...');
       const videosResult = await neonPool.query(
         'SELECT id_video, id_ingreso, video, descripcion, creado_en FROM video_ingreso WHERE id_ingreso = $1 ORDER BY creado_en ASC',
         [idIngreso]
       );
+      console.log(`✅ [FOTOS] Encontrados ${videosResult.rows.length} videos`);
+      
+      // Función auxiliar para detectar el tipo MIME de una imagen por sus magic bytes
+      const detectarTipoImagen = (buffer) => {
+        if (!buffer || buffer.length < 4) return 'image/jpeg';
+        
+        const hex = buffer.toString('hex', 0, 4);
+        
+        if (hex.startsWith('ffd8ff')) return 'image/jpeg';
+        if (hex.startsWith('89504e47')) return 'image/png';
+        if (hex.startsWith('47494638')) return 'image/gif';
+        if (hex.startsWith('52494646')) return 'image/webp';
+        
+        return 'image/jpeg'; // Fallback
+      };
       
       // Convertir fotos binarias a base64
-      const fotos = fotosResult.rows.map(foto => ({
-        id: `foto-${foto.id_foto}`,
-        orden_id: ordenId,
-        tipo: 'ingreso',
-        nombre_archivo: `foto_${foto.id_foto}.jpg`,
-        fecha_captura: foto.creado_en,
-        descripcion: foto.descripcion,
-        es_video: false,
-        // Convertir buffer a base64 para mostrar en el frontend
-        data_url: `data:image/jpeg;base64,${foto.imagen.toString('base64')}`
-      }));
+      const fotos = fotosResult.rows.map(foto => {
+        const mimeType = detectarTipoImagen(foto.imagen);
+        const extension = mimeType.split('/')[1];
+        
+        return {
+          id: `foto-${foto.id_foto}`,
+          orden_id: ordenId,
+          tipo: 'ingreso',
+          nombre_archivo: `foto_${foto.id_foto}.${extension}`,
+          fecha_captura: foto.creado_en,
+          descripcion: foto.descripcion,
+          es_video: false,
+          // Convertir buffer a base64 para mostrar en el frontend
+          data_url: `data:${mimeType};base64,${foto.imagen.toString('base64')}`
+        };
+      });
       
       // Convertir videos binarios a base64
       const videos = videosResult.rows.map(video => ({
@@ -133,6 +165,9 @@ const getFotosPorOrden = async (req, res) => {
       const medios = [...fotos, ...videos].sort((a, b) => 
         new Date(a.fecha_captura) - new Date(b.fecha_captura)
       );
+      
+      console.log(`📤 [FOTOS] Enviando ${medios.length} medios al frontend`);
+      console.log('📤 [FOTOS] Resumen:', medios.map(m => ({ id: m.id, tipo: m.es_video ? 'video' : 'foto', nombre: m.nombre_archivo })));
       
       return res.json(medios);
     }
