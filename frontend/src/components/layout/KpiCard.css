@@ -1,12 +1,21 @@
 .kpi-card {
   background: var(--white);
   border-radius: 12px;
-  padding: 20px 22px;
-  border-left: 4px solid transparent;
-  box-shadow: var(--shadow);
+  padding: 28px 26px;
+  border-left: 6px solid transparent;
+  box-shadow: 0 6px 18px rgba(0,0,0,0.15);
+  border: 2px solid rgba(0,0,0,0.1);
+  border-left-width: 6px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 10px;
+  transition: all 0.3s;
+}
+
+.kpi-card:hover {
+  box-shadow: 0 10px 26px rgba(0,0,0,0.2);
+  transform: translateY(-2px);
+  border-color: rgba(0,0,0,0.15);
 }
 
 .kpi-card--rojo   { border-left-color: var(--rojo); }
@@ -21,20 +30,21 @@
 }
 
 .kpi-titulo {
-  font-size: 0.73rem;
+  font-size: 0.9rem;
   font-weight: 700;
   color: var(--text-gray);
   letter-spacing: 0.5px;
   text-transform: uppercase;
 }
 
-.kpi-icono { font-size: 1.2rem; }
+.kpi-icono { font-size: 1.8rem; }
 
 .kpi-valor {
-  font-size: 2rem;
+  font-size: 3.2rem;
   font-weight: 800;
   color: var(--text-dark);
   line-height: 1;
+  margin: 4px 0;
 }
 
 .kpi-card--rojo  .kpi-valor { color: var(--rojo); }
@@ -43,6 +53,7 @@
 .kpi-card--ambar .kpi-valor { color: #d69e2e; }
 
 .kpi-sub {
-  font-size: 0.78rem;
+  font-size: 1rem;
   color: var(--text-gray);
+  font-weight: 500;
 }

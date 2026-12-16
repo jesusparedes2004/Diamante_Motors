@@ -1,6 +1,7 @@
 import { NavLink } from 'react-router-dom';
 import { useState } from 'react';
 import './Sidebar.css';
+import mitsubishiLogo from '../../assets/images/mitsubishi-logo.png';
 
 const NAV = [
   { to: '/',           icon: '📊', label: 'Dashboard'          },
@@ -19,10 +20,8 @@ export default function Sidebar({ open, onClose }) {
       <aside className={`sidebar ${open ? 'sidebar--open' : ''}`}>
         {/* Logo */}
         <div className="sidebar-logo">
-          <div className="logo-diamond">💎</div>
-          <div className="logo-text">
-            <span className="logo-main">DIAMANTE MOTORS</span>
-            <span className="logo-sub">Taller</span>
+          <div className="logo-diamond">
+            <img src={mitsubishiLogo} alt="Mitsubishi Taller" />
           </div>
           {/* Botón cerrar en móvil */}
           <button className="sidebar-close" onClick={onClose}>✕</button>

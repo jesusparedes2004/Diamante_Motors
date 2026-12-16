@@ -1,0 +1,237 @@
+const pool = require('../config/db');
+const PDFDocument = require('pdfkit');
+const fs = require('fs');
+const path = require('path');
+
+// Configuracion de fuentes y colores
+const COLORS = {
+ primary: '#2563eb',
+ secondary: '#64748b',
+ success: '#22c55e',
+ warning: '#f59e0b',
+ danger: '#ef4444',
+ dark: '#1e293b',
+ light: '#f8fafc'
+};
+
+// Funcion auxiliar para formatear fechas
+const formatDate = (date) => {
+ if (!date) return 'N/A';
+ return new Date(date).toLocaleDateString('es-MX', {
+ year: 'numeric',
+ month: 'long',
+ day: 'numeric'
+ });
+};
+
+// Funcion auxiliar para agregar encabezado al PDF
+const addHeader = (doc, titulo) => {
+ doc
+ .fillColor(COLORS.primary)
+ .fontSize(24)
+ .text('Diamante Motors', 50, 50, { features: ['liga', 'kern'] })
+ .fontSize(12)
+ .fillColor(COLORS.secondary)
+ .text('Sistema de Gestion de Taller Automotriz', 50, 80, { features: ['liga', 'kern'] });
+
+ doc
+ .fillColor(COLORS.dark)
+ .fontSize(18)
+ .text(titulo, 50, 120, { features: ['liga', 'kern'] })
+ .fontSize(10)
+ .fillColor(COLORS.secondary)
+ .text(`Generado: ${formatDate(new Date())} - ${new Date().toLocaleTimeString('es-MX')}`, 50, 145);
+
+ // Linea separadora
+ doc
+ .strokeColor(COLORS.primary)
+ .lineWidth(2)
+ .moveTo(50, 170)
+ .lineTo(550, 170)
+ .stroke();
+
+ return 190; // Retorna posicion Y donde termina el header
+};
+
+// Funcion auxiliar para agregar pie de pagina
+const addFooter = (doc, pageNum) => {
+ const bottomY = doc.page.height - 50;
+ doc
+ .fontSize(8)
+ .fillColor(COLORS.secondary)
+ .text(
+ `Pagina ${pageNum || 1}`,
+ 50,
+ bottomY,
+ { align: 'center', width: 500 }
+ );
+};
+
+// REPORTE 1: Ordenes de Servicio
+const generarReporteOrdenes = async (req, res) => {
+ const { fechaInicio, fechaFin, estado, tecnico_id, tipo_servicio } = req.query;
+
+ try {
+ // Construir query con filtros dinamicos
+ let query = `
+ SELECT 
+ os.*,
+ v.marca, v.modelo, v.anio, v.placas,
+ c.nombre as cliente_nombre, c.telefono as cliente_telefono,
+ u.nombre as tecnico_nombre,
+ COUNT(DISTINCT a.id) as total_asignaciones
+ FROM orden_servicio os
+ LEFT JOIN vehiculo v ON os.vehiculo_id = v.id
+ LEFT JOIN cliente c ON v.cliente_id = c.id
+ LEFT JOIN usuario u ON os.tecnico_asignado = u.id
+ LEFT JOIN asignacion a ON os.id = a.orden_id
+ WHERE 1=1
+ `;
+
+ const params = [];
+ let paramIndex = 1;
+
+ if (fechaInicio) {
+ query += ` AND os.fecha_ingreso >= $${paramIndex}`;
+ params.push(fechaInicio);
+ paramIndex++;
+ }
+
+ if (fechaFin) {
+ query += ` AND os.fecha_ingreso <= $${paramIndex}`;
+ params.push(fechaFin);
+ paramIndex++;
+ }
+
+ if (estado) {
+ query += ` AND os.estado = $${paramIndex}`;
+ params.push(estado);
+ paramIndex++;
+ }
+
+ if (tecnico_id) {
+ query += ` AND os.tecnico_asignado = $${paramIndex}`;
+ params.push(tecnico_id);
+ paramIndex++;
+ }
+
+ if (tipo_servicio) {
+ query += ` AND os.tipo_servicio = $${paramIndex}`;
+ params.push(tipo_servicio);
+ paramIndex++;
+ }
+
+ query += ` GROUP BY os.id, v.id, c.id, u.id ORDER BY os.fecha_ingreso DESC`;
+
+ const result = await pool.query(query, params);
+ const ordenes = result.rows;
+
+ // Crear PDF
+ const doc = new PDFDocument({ margin: 50, size: 'letter' });
+ const filename = `reporte-ordenes-${Date.now()}.pdf`;
+ const filepath = path.join(__dirname, '../../temp', filename);
+
+ // Asegurar que existe el directorio temp
+ const tempDir = path.join(__dirname, '../../temp');
+ if (!fs.existsSync(tempDir)) {
+ fs.mkdirSync(tempDir, { recursive: true });
+ }
+
+ const stream = fs.createWriteStream(filepath);
+ doc.pipe(stream);
+
+ // Header
+ let yPos = addHeader(doc, 'Reporte de Ordenes de Servicio');
+
+ // Filtros aplicados
+ doc.fontSize(10).fillColor(COLORS.secondary);
+ if (fechaInicio || fechaFin || estado || tecnico_id || tipo_servicio) {
+ doc.text('Filtros aplicados:', 50, yPos);
+ yPos += 15;
+ 
+ if (fechaInicio) {
+ doc.text(`- Desde: ${formatDate(fechaInicio)}`, 60, yPos);
+ yPos += 12;
+ }
+ if (fechaFin) {
+ doc.text(`- Hasta: ${formatDate(fechaFin)}`, 60, yPos);
+ yPos += 12;
+ }
+ if (estado) {
+ doc.text(`- Estado: ${estado}`, 60, yPos);
+ yPos += 12;
+ }
+ if (tipo_servicio) {
+ doc.text(`- Tipo: ${tipo_servicio}`, 60, yPos);
+ yPos += 12;
+ }
+ yPos += 10;
+ }
+
+ // Resumen
+ doc.fontSize(12).fillColor(COLORS.dark);
+ doc.text(`Total de ordenes: ${ordenes.length}`, 50, yPos);
+ yPos += 30;
+
+ // Tabla de ordenes
+ ordenes.forEach((orden, index) => {
+ // Verificar si necesitamos nueva pagina
+ if (yPos > 700) {
+ doc.addPage(); pageNum++;
+ yPos = 50;
+ }
+
+ // Fondo alternado para filas
+ if (index % 2 === 0) {
+ doc.rect(45, yPos - 5, 510, 80).fillColor(COLORS.light).fill();
+ }
+
+ // Contenido de la orden
+ doc.fontSize(11).fillColor(COLORS.dark);
+ doc.text(`Orden #${orden.id}`, 50, yPos, { bold: true });
+ 
+ doc.fontSize(9).fillColor(COLORS.secondary);
+ doc.text(`${orden.marca} ${orden.modelo} ${orden.anio} - ${orden.placa}`, 50, yPos + 15);
+ doc.text(`Cliente: ${orden.cliente_nombre}`, 50, yPos + 28);
+ doc.text(`Fecha: ${formatDate(orden.fecha_ingreso)}`, 50, yPos + 41);
+ 
+ // Estado con color
+ const estadoColor = orden.estado === 'completada' ? COLORS.success :
+ orden.estado === 'reparacion' ? COLORS.warning :
+ orden.estado === 'cancelada' ? COLORS.danger : COLORS.secondary;
+ 
+ doc.fillColor(estadoColor);
+ doc.text(`Estado: ${orden.estado}`, 300, yPos);
+ 
+ doc.fillColor(COLORS.secondary);
+ doc.text(`Tipo: ${orden.tipo_servicio || 'N/A'}`, 300, yPos + 15);
+ doc.text(`Tecnico: ${orden.tecnico_nombre || 'Sin asignar'}`, 300, yPos + 28);
+ doc.text(`Asignaciones: ${orden.total_asignaciones}`, 300, yPos + 41);
+
+ yPos += 90;
+ });
+
+ // Footer
+ addFooter(doc, pageNum);
+
+ doc.end();
+
+ // Esperar a que termine de escribir
+ stream.on('finish', () => {
+ res.download(filepath, filename, (err) => {
+ if (err) {
+ console.error('Error al descargar PDF:', err);
+ }
+ // Eliminar archivo temporal despues de descarga
+ fs.unlink(filepath, (unlinkErr) => {
+ if (unlinkErr) console.error('Error al eliminar temp file:', unlinkErr);
+ });
+ });
+ });
+
+ } catch (error) {
+ console.error('Error al generar reporte de ordenes:', error);
+ res.status(500).json({ error: 'Error al generar reporte de ordenes' });
+ }
+};
+

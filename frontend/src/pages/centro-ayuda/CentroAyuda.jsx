@@ -24,13 +24,11 @@ export default function CentroAyuda() {
   const cargarTickets = async () => {
     try {
       setCargando(true);
-      console.log('🔄 Cargando tickets del usuario:', usuario_id, 'filtro:', filtroEstado);
       const estado = filtroEstado === 'todos' ? null : filtroEstado;
       const data = await getTickets(usuario_id, estado);
-      console.log('✅ Tickets cargados:', data.length);
       setTickets(data);
     } catch (err) {
-      console.error('❌ Error cargando tickets:', err);
+      // Error silencioso
     } finally {
       setCargando(false);
     }
@@ -42,11 +40,10 @@ export default function CentroAyuda() {
     setModoEscribir(ticket.usuario_puede_escribir === true);
     
     try {
-      console.log('📨 Cargando mensajes del ticket:', ticket.id_ticket);
       const msgs = await getMensajesTicket(ticket.id_ticket);
       setMensajes(msgs);
     } catch (err) {
-      console.error('Error cargando mensajes:', err);
+      // Error silencioso
     }
   };
 
@@ -54,16 +51,12 @@ export default function CentroAyuda() {
     if (!nuevoMensaje.trim()) return;
     
     try {
-      console.log('📤 Enviando mensaje al ticket:', ticketSeleccionado.id_ticket);
       await enviarMensaje(ticketSeleccionado.id_ticket, { contenido: nuevoMensaje, id_usuario: usuario_id });
       
-      // Recargar mensajes inmediatamente
       const msgs = await getMensajesTicket(ticketSeleccionado.id_ticket);
       setMensajes(msgs);
       setNuevoMensaje('');
-      console.log('✅ Mensaje enviado');
     } catch (err) {
-      console.error('❌ Error enviando mensaje:', err);
       alert('❌ ' + (err.response?.data?.error || 'Error al enviar mensaje'));
     }
   };
@@ -250,13 +243,10 @@ function ModalNuevoTicket({ usuario_id, onCerrar, onGuardar }) {
     }
     
     try {
-      console.log('📝 Creando ticket:', form);
       await createTicket(form);
-      console.log('✅ Ticket creado exitosamente');
       alert('✅ Ticket creado exitosamente');
       onGuardar();
     } catch (err) {
-      console.error('❌ Error creando ticket:', err);
       alert('❌ Error al crear ticket: ' + (err.response?.data?.error || err.message));
     }
   };
@@ -430,12 +420,11 @@ function ModalChat({ ticket, mensajes, setMensajes, nuevoMensaje, setNuevoMensaj
         if (ticketActualizado) {
           const puedeEscribir = ticketActualizado.usuario_puede_escribir;
           if (puedeEscribir !== modoEscribir) {
-            console.log('🔄 Permiso de escritura actualizado:', puedeEscribir);
             setModoEscribir(puedeEscribir);
           }
         }
       } catch (err) {
-        console.error('❌ Error actualizando chat:', err);
+        // Error silencioso
       }
     };
     

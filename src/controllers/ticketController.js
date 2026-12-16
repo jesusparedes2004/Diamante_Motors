@@ -5,8 +5,6 @@ exports.getTickets = async (req, res) => {
   try {
     const { estado, usuario_id } = req.query;
     
-    console.log('🔍 Obteniendo tickets de Neon para usuario:', usuario_id, 'filtro estado:', estado);
-    
     if (!usuario_id) {
       return res.status(400).json({ error: 'Se requiere usuario_id en query params' });
     }
@@ -30,15 +28,9 @@ exports.getTickets = async (req, res) => {
     
     query += ' ORDER BY t.creado_en DESC';
     
-    console.log('📊 Query:', query);
-    console.log('📊 Params:', params);
-    
     const { rows } = await neonPool.query(query, params);
-    console.log('✅ Tickets encontrados en Neon:', rows.length);
     res.json(rows);
   } catch (err) {
-    console.error('❌ Error al obtener tickets de Neon:', err.message);
-    console.error('Stack:', err.stack);
     res.status(500).json({ error: 'Error al obtener tickets', detalle: err.message });
   }
 };
@@ -64,7 +56,6 @@ exports.getTicketById = async (req, res) => {
     
     res.json(rows[0]);
   } catch (err) {
-    console.error('Error al obtener ticket:', err);
     res.status(500).json({ error: 'Error al obtener ticket' });
   }
 };
@@ -85,8 +76,6 @@ exports.createTicket = async (req, res) => {
       id_usuario_reporte
     } = req.body;
     
-    console.log('📝 Creando ticket en Neon:', { titulo, prioridad, id_usuario_reporte });
-    
     if (!titulo || !descripcion || !prioridad || !id_usuario_reporte) {
       return res.status(400).json({ error: 'Faltan campos requeridos: titulo, descripcion, prioridad, id_usuario_reporte' });
     }
@@ -104,10 +93,8 @@ exports.createTicket = async (req, res) => {
       modulo, categoria, prioridad
     ]);
     
-    console.log(`✅ Ticket #${rows[0].id_ticket} creado en Neon: ${titulo}`);
     res.status(201).json(rows[0]);
   } catch (err) {
-    console.error('❌ Error al crear ticket en Neon:', err.message);
     res.status(500).json({ error: 'Error al crear ticket', detalle: err.message });
   }
 };
@@ -141,10 +128,8 @@ exports.updateTicket = async (req, res) => {
       return res.status(404).json({ error: 'Ticket no encontrado' });
     }
     
-    console.log(`✅ Ticket #${id} actualizado`);
     res.json(rows[0]);
   } catch (err) {
-    console.error('Error al actualizar ticket:', err);
     res.status(500).json({ error: 'Error al actualizar ticket' });
   }
 };
@@ -160,10 +145,8 @@ exports.deleteTicket = async (req, res) => {
       return res.status(404).json({ error: 'Ticket no encontrado' });
     }
     
-    console.log(`🗑️ Ticket #${id} eliminado`);
     res.json({ mensaje: 'Ticket eliminado exitosamente' });
   } catch (err) {
-    console.error('Error al eliminar ticket:', err);
     res.status(500).json({ error: 'Error al eliminar ticket' });
   }
 };
@@ -186,7 +169,6 @@ exports.getMensajesTicket = async (req, res) => {
     
     res.json(rows);
   } catch (err) {
-    console.error('Error al obtener mensajes:', err);
     res.status(500).json({ error: 'Error al obtener mensajes' });
   }
 };
@@ -232,11 +214,8 @@ exports.enviarMensaje = async (req, res) => {
       [id]
     );
     
-    console.log(`💬 Mensaje enviado en ticket #${id}`);
     res.status(201).json(rows[0]);
   } catch (err) {
-    console.error('❌ Error al enviar mensaje:', err.message);
-    console.error('Stack:', err.stack);
     res.status(500).json({ error: 'Error al enviar mensaje' });
   }
 };
@@ -245,9 +224,7 @@ exports.enviarMensaje = async (req, res) => {
 exports.autorizarEscritura = async (req, res) => {
   try {
     const { id } = req.params;
-    const { autorizado } = req.body; // true o false
-    
-    console.log(`🔓 Autorizando escritura en ticket #${id}: ${autorizado}`);
+    const { autorizado } = req.body;
     
     const { rows } = await neonPool.query(
       'UPDATE ticket SET usuario_puede_escribir = $1, actualizado_en = CURRENT_TIMESTAMP WHERE id_ticket = $2 RETURNING *',
@@ -258,10 +235,8 @@ exports.autorizarEscritura = async (req, res) => {
       return res.status(404).json({ error: 'Ticket no encontrado' });
     }
     
-    console.log(`✅ Permiso de escritura ${autorizado ? 'otorgado' : 'revocado'} en ticket #${id}`);
     res.json(rows[0]);
   } catch (err) {
-    console.error('❌ Error al autorizar escritura:', err.message);
     res.status(500).json({ error: 'Error al autorizar escritura' });
   }
 };
@@ -283,7 +258,6 @@ exports.getEstadisticas = async (req, res) => {
     
     res.json(rows[0]);
   } catch (err) {
-    console.error('Error al obtener estadísticas:', err);
     res.status(500).json({ error: 'Error al obtener estadísticas' });
   }
 };

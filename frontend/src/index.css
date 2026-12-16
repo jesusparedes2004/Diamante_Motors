@@ -1,27 +1,43 @@
 /* ═══════════════════════════════════════════
    DIAMANTE MOTORS — Variables globales
 ═══════════════════════════════════════════ */
+
+/* Importar fuente Inter de Google Fonts */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
 :root {
-  --rojo:        #E31837;
-  --rojo-hover:  #c0142f;
-  --rojo-suave:  #fff0f3;
-  --sidebar-bg:  #0f1923;
-  --sidebar-w:   240px;
+  /* Colores Mitsubishi */
+  --rojo:        #E60012;  /* Rojo Mitsubishi oficial */
+  --rojo-hover:  #C00010;  /* Rojo Mitsubishi oscuro */
+  --rojo-suave:  #FFEBEE;
+  --sidebar-bg:  #000000;  /* Negro Mitsubishi */
+  --sidebar-w:   280px;
   --header-h:    60px;
-  --text-dark:   #1a202c;
-  --text-gray:   #718096;
-  --border:      #e2e8f0;
-  --bg:          #f4f6fa;
+  --text-dark:   #1A1A1A;
+  --text-gray:   #9E9E9E;
+  --border:      #E0E0E0;
+  --bg:          #F5F5F5;
   --white:       #ffffff;
-  --shadow:      0 2px 12px rgba(0,0,0,0.08);
+  --shadow:      0 2px 8px rgba(0,0,0,0.08);
+  
+  /* Colores adicionales Mitsubishi */
+  --verde:       #4CAF50;
+  --verde-agua:  #10B981;
+  --naranja:     #FF9800;
+  --amarillo:    #FFC107;
+  
+  /* Tipografía */
+  --font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
 body {
-  font-family: 'Segoe UI', sans-serif;
+  font-family: var(--font-family);
   background: var(--bg);
   color: var(--text-dark);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 /* ── Responsive breakpoints ────────────────

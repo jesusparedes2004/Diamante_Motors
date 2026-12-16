@@ -15,47 +15,50 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.8rem 1.5rem;
-  background: #e30613;
+  padding: 1rem 1.8rem;
+  background: var(--rojo);
   color: white;
   border: none;
   border-radius: 8px;
   cursor: pointer;
   font-weight: 600;
-  font-size: 0.95rem;
+  font-size: 1.1rem;
   transition: all 0.2s;
-  box-shadow: 0 2px 8px rgba(227, 6, 19, 0.3);
+  box-shadow: 0 4px 12px rgba(227, 6, 19, 0.35);
 }
 
 .btn-nuevo-tecnico:hover {
-  background: #c00510;
+  background: var(--rojo-hover);
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(227, 6, 19, 0.4);
+  box-shadow: 0 6px 16px rgba(227, 6, 19, 0.45);
 }
 
 .btn-nuevo-tecnico .icon {
-  font-size: 1.2rem;
+  font-size: 1.3rem;
 }
 
 .header-title h1 {
-  font-size: 2rem;
-  color: #1a1a1a;
+  font-size: 2.6rem;
+  color: #000000;
   margin: 0 0 0.5rem 0;
+  font-weight: 700;
 }
 
 .subtitle {
-  color: #666;
+  color: #000000;
   margin: 0;
-  font-size: 0.95rem;
+  font-size: 1.15rem;
+  font-weight: 500;
 }
 
 /* Filtros */
 .filtros-section {
   background: white;
   border-radius: 12px;
-  padding: 1.5rem;
+  padding: 1.8rem;
   margin-bottom: 2rem;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+  box-shadow: 0 6px 18px rgba(0,0,0,0.15);
+  border: 2px solid rgba(0,0,0,0.1);
 }
 
 .filtros-grid {
@@ -69,24 +72,27 @@
   display: block;
   font-weight: 600;
   margin-bottom: 0.5rem;
-  color: #333;
-  font-size: 0.9rem;
+  color: #000000;
+  font-size: 1.05rem;
 }
 
 .filtro-item input,
 .filtro-item select {
   width: 100%;
-  padding: 0.7rem;
-  border: 2px solid #e0e0e0;
+  padding: 0.85rem;
+  border: 2px solid #d0d0d0;
   border-radius: 8px;
-  font-size: 0.95rem;
+  font-size: 1.05rem;
   transition: all 0.2s;
+  color: #000000;
+  font-weight: 500;
 }
 
 .filtro-item input:focus,
 .filtro-item select:focus {
   outline: none;
-  border-color: #e30613;
+  border-color: var(--rojo);
+  box-shadow: 0 0 0 3px rgba(230, 0, 18, 0.1);
 }
 
 .filtro-actions {
@@ -95,46 +101,52 @@
 }
 
 .btn-limpiar {
-  padding: 0.7rem 1.5rem;
+  padding: 0.85rem 1.5rem;
   background: #f5f5f5;
-  border: 2px solid #e0e0e0;
+  border: 2px solid #d0d0d0;
   border-radius: 8px;
   cursor: pointer;
   font-weight: 600;
+  font-size: 1.05rem;
   transition: all 0.2s;
   width: 100%;
+  color: #000000;
 }
 
 .btn-limpiar:hover {
   background: #e0e0e0;
-  border-color: #ccc;
+  border-color: #b0b0b0;
+  transform: translateY(-1px);
 }
 
 /* Estadísticas rápidas */
 .stats-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1.2rem;
   margin-bottom: 2rem;
 }
 
 .stat-card {
   background: white;
   border-radius: 12px;
-  padding: 1.5rem;
+  padding: 1.8rem;
   display: flex;
   align-items: center;
-  gap: 1rem;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
-  transition: transform 0.2s;
+  gap: 1.2rem;
+  box-shadow: 0 6px 18px rgba(0,0,0,0.15);
+  border: 2px solid rgba(0,0,0,0.1);
+  transition: all 0.3s;
 }
 
 .stat-card:hover {
-  transform: translateY(-2px);
+  transform: translateY(-3px);
+  box-shadow: 0 10px 26px rgba(0,0,0,0.2);
+  border-color: rgba(0,0,0,0.15);
 }
 
 .stat-icon {
-  font-size: 2.5rem;
+  font-size: 3rem;
 }
 
 .stat-content {
@@ -142,41 +154,41 @@
 }
 
 .stat-value {
-  font-size: 2rem;
-  font-weight: 700;
-  color: #e30613;
+  font-size: 2.6rem;
+  font-weight: 800;
+  color: var(--rojo);
   line-height: 1;
-  margin-bottom: 0.3rem;
+  margin-bottom: 0.4rem;
 }
 
 .stat-label {
-  font-size: 0.9rem;
-  color: #666;
-  font-weight: 500;
+  font-size: 1.05rem;
+  color: #000000;
+  font-weight: 600;
 }
 
 /* Grid de técnicos */
 .tecnicos-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
-  gap: 1.5rem;
+  grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+  gap: 1.8rem;
 }
 
 .tecnico-card {
   background: white;
-  border-radius: 12px;
-  padding: 1.5rem;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+  border-radius: 14px;
+  padding: 2rem;
+  box-shadow: 0 6px 18px rgba(0,0,0,0.15);
   cursor: pointer;
   transition: all 0.3s;
   position: relative;
-  border: 2px solid transparent;
+  border: 3px solid rgba(0,0,0,0.12);
 }
 
 .tecnico-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 8px 20px rgba(0,0,0,0.15);
-  border-color: #e30613;
+  transform: translateY(-5px);
+  box-shadow: 0 12px 30px rgba(0,0,0,0.22);
+  border-color: var(--rojo);
 }
 
 .tecnico-card.inactivo {
@@ -185,12 +197,12 @@
 }
 
 .tecnico-avatar {
-  width: 80px;
-  height: 80px;
-  margin: 0 auto 1rem;
+  width: 90px;
+  height: 90px;
+  margin: 0 auto 1.2rem;
   border-radius: 50%;
   overflow: hidden;
-  border: 3px solid #e30613;
+  border: 4px solid var(--rojo);
 }
 
 .tecnico-avatar img {
@@ -205,9 +217,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, #e30613, #ff4d5a);
+  background: linear-gradient(135deg, var(--rojo), #ff4d5a);
   color: white;
-  font-size: 2rem;
+  font-size: 2.2rem;
   font-weight: 700;
 }
 
@@ -216,32 +228,32 @@
 }
 
 .tecnico-nombre {
-  font-size: 1.1rem;
+  font-size: 1.35rem;
   font-weight: 700;
-  color: #1a1a1a;
-  margin: 0 0 0.8rem 0;
+  color: #000000;
+  margin: 0 0 1rem 0;
   line-height: 1.3;
 }
 
 .tecnico-badges {
   display: flex;
-  gap: 0.5rem;
+  gap: 0.6rem;
   justify-content: center;
-  margin-bottom: 1rem;
+  margin-bottom: 1.2rem;
   flex-wrap: wrap;
 }
 
 .nivel-badge {
-  padding: 0.3rem 0.8rem;
+  padding: 0.4rem 1rem;
   border-radius: 20px;
-  font-size: 0.8rem;
-  font-weight: 600;
+  font-size: 0.95rem;
+  font-weight: 700;
   text-transform: uppercase;
 }
 
 .nivel-a {
   background: linear-gradient(135deg, #ffd700, #ffa500);
-  color: #333;
+  color: #000000;
 }
 
 .nivel-b {
@@ -256,82 +268,85 @@
 
 .badge-inactivo {
   background: #e0e0e0;
-  color: #666;
-  padding: 0.3rem 0.8rem;
+  color: #000000;
+  padding: 0.4rem 1rem;
   border-radius: 20px;
-  font-size: 0.8rem;
-  font-weight: 600;
+  font-size: 0.95rem;
+  font-weight: 700;
 }
 
 .tecnico-especialidad,
 .tecnico-certificaciones {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 0.8rem;
-  font-size: 0.9rem;
-  color: #555;
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+  font-size: 1.05rem;
+  color: #000000;
   justify-content: center;
+  font-weight: 500;
 }
 
 .tecnico-especialidad .icon,
 .tecnico-certificaciones .icon {
-  font-size: 1.2rem;
+  font-size: 1.4rem;
 }
 
 .certificaciones-text {
-  font-size: 0.85rem;
-  color: #666;
-  font-style: italic;
+  font-size: 1rem;
+  color: #000000;
+  font-weight: 500;
 }
 
 .tecnico-stats {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 0.8rem;
-  margin: 1rem 0;
-  padding: 1rem;
+  gap: 1rem;
+  margin: 1.2rem 0;
+  padding: 1.2rem;
   background: #f8f8f8;
-  border-radius: 8px;
+  border-radius: 10px;
+  border: 2px solid rgba(0,0,0,0.08);
 }
 
 .stat-item {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.3rem;
+  gap: 0.4rem;
 }
 
 .stat-item .stat-label {
-  font-size: 0.75rem;
-  color: #666;
-  font-weight: 500;
+  font-size: 0.9rem;
+  color: #000000;
+  font-weight: 600;
 }
 
 .stat-item .stat-value {
-  font-size: 1.3rem;
-  font-weight: 700;
-  color: #e30613;
+  font-size: 1.6rem;
+  font-weight: 800;
+  color: var(--rojo);
 }
 
 .tecnico-contacto {
-  margin-top: 1rem;
-  padding-top: 1rem;
-  border-top: 1px solid #e0e0e0;
+  margin-top: 1.2rem;
+  padding-top: 1.2rem;
+  border-top: 2px solid #e0e0e0;
 }
 
 .contacto-item {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 0.5rem;
-  font-size: 0.85rem;
-  color: #555;
+  gap: 0.6rem;
+  margin-bottom: 0.6rem;
+  font-size: 1rem;
+  color: #000000;
   justify-content: center;
+  font-weight: 500;
 }
 
 .contacto-item .icon {
-  font-size: 1rem;
+  font-size: 1.2rem;
 }
 
 .email-text {
@@ -340,22 +355,24 @@
 
 .disponibilidad-indicator {
   position: absolute;
-  top: 1rem;
-  right: 1rem;
-  padding: 0.4rem 0.8rem;
+  top: 1.2rem;
+  right: 1.2rem;
+  padding: 0.5rem 1rem;
   border-radius: 20px;
-  font-size: 0.75rem;
-  font-weight: 600;
+  font-size: 0.9rem;
+  font-weight: 700;
 }
 
 .disponibilidad-indicator.disponible {
   background: #d4edda;
   color: #155724;
+  border: 2px solid #28a745;
 }
 
 .disponibilidad-indicator.ocupado {
   background: #f8d7da;
   color: #721c24;
+  border: 2px solid #dc3545;
 }
 
 /* Estados de carga y error */
@@ -363,20 +380,28 @@
 .error-state,
 .empty-state {
   text-align: center;
-  padding: 3rem;
+  padding: 3.5rem;
   background: white;
   border-radius: 12px;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+  box-shadow: 0 6px 18px rgba(0,0,0,0.15);
+  border: 2px solid rgba(0,0,0,0.1);
+}
+
+.loading-state p,
+.empty-state p {
+  font-size: 1.15rem;
+  color: #000000;
+  font-weight: 600;
 }
 
 .spinner {
-  width: 50px;
-  height: 50px;
-  border: 4px solid #f3f3f3;
-  border-top: 4px solid #e30613;
+  width: 60px;
+  height: 60px;
+  border: 5px solid #f3f3f3;
+  border-top: 5px solid var(--rojo);
   border-radius: 50%;
   animation: spin 1s linear infinite;
-  margin: 0 auto 1rem;
+  margin: 0 auto 1.5rem;
 }
 
 @keyframes spin {
@@ -386,26 +411,30 @@
 
 .error-state p {
   color: #d32f2f;
-  font-weight: 600;
-  margin-bottom: 1rem;
+  font-weight: 700;
+  margin-bottom: 1.2rem;
+  font-size: 1.15rem;
 }
 
 .error-state button,
 .empty-state button {
-  padding: 0.8rem 2rem;
-  background: #e30613;
+  padding: 1rem 2.2rem;
+  background: var(--rojo);
   color: white;
   border: none;
   border-radius: 8px;
   cursor: pointer;
-  font-weight: 600;
+  font-weight: 700;
+  font-size: 1.05rem;
   transition: all 0.2s;
+  box-shadow: 0 4px 12px rgba(227, 6, 19, 0.35);
 }
 
 .error-state button:hover,
 .empty-state button:hover {
-  background: #c00510;
+  background: var(--rojo-hover);
   transform: scale(1.05);
+  box-shadow: 0 6px 16px rgba(227, 6, 19, 0.45);
 }
 
 /* Responsive */
@@ -431,6 +460,10 @@
     gap: 0.5rem;
     padding: 0.8rem;
   }
+  
+  .header-title h1 {
+    font-size: 2rem;
+  }
 }
 
 @media (max-width: 480px) {
@@ -439,6 +472,6 @@
   }
 
   .header-title h1 {
-    font-size: 1.5rem;
+    font-size: 1.8rem;
   }
 }

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000">
+  <!-- Logo Mitsubishi: 3 diamantes rojos -->
+  <g fill="#E60012">
+    <!-- Diamante superior -->
+    <path d="M500 100 L650 350 L350 350 Z"/>
+    <!-- Diamante inferior izquierdo -->
+    <path d="M250 400 L500 400 L375 650 L125 650 Z"/>
+    <!-- Diamante inferior derecho -->
+    <path d="M750 400 L875 650 L625 650 L500 400 Z"/>
+  </g>
+  <!-- Texto MITSUBISHI -->
+  <text x="500" y="780" font-family="Arial, sans-serif" font-size="80" font-weight="bold" fill="#FFFFFF" text-anchor="middle" letter-spacing="8">MITSUBISHI</text>
+  <!-- Texto Taller -->
+  <text x="500" y="860" font-family="Arial, sans-serif" font-size="50" font-weight="normal" fill="#FFFFFF" text-anchor="middle" letter-spacing="4">Taller</text>
+</svg>

@@ -66,7 +66,7 @@ const getOrdenes = async (req, res) => {
             tecnicoId = tecnicoResult.rows[0].id;
           }
         } catch (err) {
-          console.error(`Error buscando técnico "${tecnicoNombre}":`, err.message);
+          // Error silencioso
         }
       }
 
@@ -97,7 +97,6 @@ const getOrdenes = async (req, res) => {
 
     res.json(ordenes);
   } catch (error) {
-    console.error('Error en getOrdenes:', error);
     res.status(500).json({ error: error.message });
   }
 };
@@ -121,7 +120,6 @@ const getOrdenById = async (req, res) => {
 
     res.json(result.rows[0]);
   } catch (error) {
-    console.error('Error en getOrdenById:', error);
     res.status(500).json({ error: error.message });
   }
 };
@@ -182,7 +180,6 @@ const cambiarEstado = async (req, res) => {
       estado: estado 
     });
   } catch (error) {
-    console.error('Error en cambiarEstado:', error);
     res.status(500).json({ error: error.message });
   }
 };
@@ -240,7 +237,6 @@ const asignarTecnico = async (req, res) => {
       estado: 'diagnostico'
     });
   } catch (error) {
-    console.error('Error en asignarTecnico:', error);
     res.status(500).json({ error: error.message });
   }
 };
@@ -290,7 +286,7 @@ const getTecnicos = async (req, res) => {
             `, [tecnico.id]);
             ordenesCompletadas = parseInt(completadas.rows[0].total) || 0;
           } catch (err) {
-            console.warn(`Error consultando órdenes para técnico ${tecnico.id}:`, err.message);
+            // Error silencioso
           }
         }
 
@@ -308,7 +304,6 @@ const getTecnicos = async (req, res) => {
 
     res.json(tecnicosConOrdenes);
   } catch (error) {
-    console.error('Error en getTecnicos:', error);
     res.status(500).json({ error: error.message });
   }
 };

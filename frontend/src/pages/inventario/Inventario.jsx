@@ -241,7 +241,7 @@ export default function Inventario() {
                 piezas.map(p => (
                   <tr key={p.id}>
                     <td><code className="sku">{p.numero_parte}</code></td>
-                    <td><code style={{ fontSize: '0.75rem', color: '#666' }}>{p.codigo_barras || '—'}</code></td>
+                    <td><code className="codigo-barras">{p.codigo_barras || '—'}</code></td>
                     <td>
                       {p.nombre_pieza}
                       {p.mip && <span style={{ marginLeft: '6px', background: '#fef3c7', color: '#92400e', padding: '2px 6px', borderRadius: '3px', fontSize: '0.7rem', fontWeight: 'bold' }}>MIP</span>}

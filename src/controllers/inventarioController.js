@@ -65,7 +65,6 @@ const obtenerInventario = async (req, res) => {
     
     res.json(result.rows);
   } catch (error) {
-    console.error('Error al obtener inventario:', error);
     res.status(500).json({ error: 'Error al obtener inventario' });
   }
 };
@@ -94,7 +93,6 @@ const obtenerPiezaPorId = async (req, res) => {
     
     res.json(result.rows[0]);
   } catch (error) {
-    console.error('Error al obtener pieza:', error);
     res.status(500).json({ error: 'Error al obtener pieza' });
   }
 };
@@ -166,11 +164,8 @@ const crearPieza = async (req, res) => {
     res.status(201).json(nuevaPieza);
   } catch (error) {
     await client.query('ROLLBACK');
-    console.error('Error al crear pieza:', error);
-    console.error('Error details:', error.message);
-    console.error('Error code:', error.code);
     
-    if (error.code === '23505') { // Unique violation
+    if (error.code === '23505') {
       if (error.constraint === 'inventario_numero_parte_key') {
         return res.status(400).json({ error: 'El número de parte ya existe' });
       }
@@ -209,9 +204,6 @@ const actualizarPieza = async (req, res) => {
       proveedor_id
     } = req.body;
     
-    console.log('🔧 Actualizando pieza ID:', id);
-    console.log('📦 cantidad_disponible recibida:', cantidad_disponible, 'tipo:', typeof cantidad_disponible);
-    
     const result = await pool.query(`
       UPDATE inventario SET
         numero_parte = COALESCE($1, numero_parte),
@@ -239,16 +231,12 @@ const actualizarPieza = async (req, res) => {
       mip, proveedor_id, id
     ]);
     
-    console.log('✅ Pieza actualizada, nueva cantidad:', result.rows[0].cantidad_disponible);
-    
     if (result.rows.length === 0) {
       return res.status(404).json({ error: 'Pieza no encontrada' });
     }
     
     res.json(result.rows[0]);
   } catch (error) {
-    console.error('Error al actualizar pieza:', error);
-    
     if (error.code === '23505') {
       if (error.constraint === 'inventario_numero_parte_key') {
         return res.status(400).json({ error: 'El número de parte ya existe' });
@@ -334,7 +322,6 @@ const ajustarCantidad = async (req, res) => {
     });
   } catch (error) {
     await client.query('ROLLBACK');
-    console.error('Error al ajustar cantidad:', error);
     res.status(500).json({ error: 'Error al ajustar cantidad' });
   } finally {
     client.release();
@@ -359,7 +346,6 @@ const eliminarPieza = async (req, res) => {
     
     res.json({ ok: true, mensaje: 'Pieza eliminada correctamente' });
   } catch (error) {
-    console.error('Error al eliminar pieza:', error);
     res.status(500).json({ error: 'Error al eliminar pieza' });
   }
 };
@@ -384,7 +370,6 @@ const obtenerMovimientos = async (req, res) => {
     
     res.json(result.rows);
   } catch (error) {
-    console.error('Error al obtener movimientos:', error);
     res.status(500).json({ error: 'Error al obtener movimientos' });
   }
 };
@@ -403,7 +388,6 @@ const obtenerCategorias = async (req, res) => {
     
     res.json(result.rows.map(r => r.categoria));
   } catch (error) {
-    console.error('Error al obtener categorías:', error);
     res.status(500).json({ error: 'Error al obtener categorías' });
   }
 };
